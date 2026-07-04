@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sedes - Dojo System</title>
+<link rel="stylesheet" href="/css/estilos.css">
+<style>
+.sede-card {
+  background: var(--blanco);
+  border-radius: 14px;
+  box-shadow: var(--sombra);
+  padding: 1.5rem;
+  border: 1px solid rgba(226,232,240,.6);
+  transition: var(--transicion);
+  position: relative;
+  overflow: hidden;
+}
+.sede-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 4px;
+  background: linear-gradient(135deg, var(--azul-medio), var(--azul-claro));
+}
+.sede-card:hover { transform: translateY(-3px); box-shadow: var(--sombra-lg); }
+.sede-card.inactiva { opacity: .55; }
+.sede-card.inactiva::before { background: var(--gris-medio); }
+.sede-icon { font-size: 2.5rem; margin-bottom: .75rem; }
+.sede-nombre { font-size: 1.15rem; font-weight: 800; color: var(--azul-oscuro); margin-bottom: .35rem; }
+.sede-info { font-size: .85rem; color: var(--texto-medio); display: flex; flex-direction: column; gap: .2rem; }
+.sede-actions { display: flex; gap: .5rem; margin-top: 1rem; }
+.sedes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.25rem; }
+</style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div style="display:flex;align-items:center;gap:.75rem">
+    <button class="hamburger" id="hamburger">☰</button>
+    <a href="/dashboard.html" class="navbar-brand">⛩️ DOJO <span>SYSTEM</span></a>
+  </div>
+  <div class="nav-user">
+    <img id="nav-foto" src="/img/avatar-default.png" alt="foto">
+    <div><div style="font-size:.85rem;font-weight:600" id="nav-nombre"></div><div style="font-size:.72rem;opacity:.7" id="nav-rol"></div></div>
+    <button class="btn-logout" id="btn-logout">Salir</button>
+  </div>
+</nav>
+
+<div class="layout">
+    <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-label">Principal</div>
+    <a href="/dashboard.html" class="sidebar-link active" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">📊</span> Dashboard</a>
+    <a href="/horarios.html" class="sidebar-link" data-roles="ESTUDIANTE"><span class="icon">📅</span> Mis Horarios</a>
+    <a href="/estudiantes.html" class="sidebar-link" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">🥋</span> Estudiantes</a>
+    <a href="/asistencia.html" class="sidebar-link" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">📋</span> Asistencia</a>
+    <a href="/tienda.html" class="sidebar-link"><span class="icon">🛍️</span> Tienda</a>
+
+    <div class="sidebar-label" data-roles="DIRECTOR,SECRETARIA">Gestión</div>
+    <a href="/pagos.html" class="sidebar-link" data-roles="DIRECTOR,SECRETARIA"><span class="icon">💰</span> Pagos</a>
+    <a href="/usuarios.html" class="sidebar-link" data-roles="DIRECTOR"><span class="icon">👥</span> Usuarios</a>
+    <a href="/sedes.html" class="sidebar-link" data-roles="DIRECTOR"><span class="icon">📍</span> Sedes</a>
+
+    <div class="sidebar-label" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA">Reportes</div>
+    <a href="/reportes.html" class="sidebar-link" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">📈</span> Reportes</a>
+
+    <div class="sidebar-label">Mi Cuenta</div>
+    <a href="/perfil.html" class="sidebar-link"><span class="icon">👤</span> Mi Perfil</a>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-title">📍 Gestión de Sedes</div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Sedes registradas</div>
+        <button class="btn btn-primary" onclick="abrirModalNuevo()">➕ Nueva Sede</button>
+      </div>
+      <div class="sedes-grid" id="sedes-grid">
+        <div class="empty-state"><div class="icon">📍</div><p>Cargando...</p></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- MODAL SEDE -->
+<div class="modal-overlay" id="modal-sede">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-titulo">Nueva Sede</span>
+      <button class="modal-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="sede-id">
+      <div class="form-group">
+        <label class="form-label">Nombre *</label>
+        <input type="text" id="sede-nombre" class="form-control" placeholder="Ej: Sede Central">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Dirección *</label>
+        <input type="text" id="sede-direccion" class="form-control" placeholder="Ej: Av. Principal 123">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Teléfono</label>
+        <input type="text" id="sede-telefono" class="form-control" placeholder="Ej: 01-1234567" maxlength="15">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="cerrarModal('modal-sede')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarSede()">💾 Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div id="spinner" class="spinner-overlay"><div class="spinner"></div></div>
+
+<script src="/js/app.js"></script>
+<script>
+const user = requireAuth(['DIRECTOR']);
+let sedes = [];
+
+if (user) cargarSedes();
+
+async function cargarSedes() {
+  sedes = await apiFetch('/sedes/todas');
+  renderSedes();
+}
+
+function renderSedes() {
+  const grid = document.getElementById('sedes-grid');
+  if (!sedes.length) {
+    grid.innerHTML = '<div class="empty-state"><div class="icon">📍</div><p>No hay sedes registradas</p></div>';
+    return;
+  }
+  grid.innerHTML = sedes.map(s => `
+    <div class="sede-card ${s.activo ? '' : 'inactiva'}">
+      <div class="sede-icon">🏢</div>
+      <div class="sede-nombre">${s.nombre}</div>
+      <div class="sede-info">
+        <span>📍 ${s.direccion}</span>
+        ${s.telefono ? `<span>📞 ${s.telefono}</span>` : ''}
+        <span style="margin-top:.35rem">${s.activo
+          ? '<span class="badge badge-verde">Activa</span>'
+          : '<span class="badge badge-rojo">Inactiva</span>'}</span>
+      </div>
+      <div class="sede-actions">
+        <button class="btn btn-primary btn-sm" onclick="editarSede(${s.id})">✏️ Editar</button>
+        ${s.activo ? `<button class="btn btn-danger btn-sm" onclick="desactivarSede(${s.id})">🚫 Desactivar</button>` : ''}
+      </div>
+    </div>`).join('');
+}
+
+function abrirModalNuevo() {
+  document.getElementById('modal-titulo').textContent = 'Nueva Sede';
+  document.getElementById('sede-id').value = '';
+  document.getElementById('sede-nombre').value = '';
+  document.getElementById('sede-direccion').value = '';
+  document.getElementById('sede-telefono').value = '';
+  abrirModal('modal-sede');
+}
+
+function editarSede(id) {
+  const s = sedes.find(x => x.id === id);
+  if (!s) return;
+  document.getElementById('modal-titulo').textContent = 'Editar Sede';
+  document.getElementById('sede-id').value = s.id;
+  document.getElementById('sede-nombre').value = s.nombre;
+  document.getElementById('sede-direccion').value = s.direccion;
+  document.getElementById('sede-telefono').value = s.telefono || '';
+  abrirModal('modal-sede');
+}
+
+async function guardarSede() {
+  const id = document.getElementById('sede-id').value;
+  const nombre = document.getElementById('sede-nombre').value.trim();
+  const direccion = document.getElementById('sede-direccion').value.trim();
+  if (!nombre || !direccion) { toast('Nombre y dirección son obligatorios', 'error'); return; }
+  const datos = { nombre, direccion, telefono: document.getElementById('sede-telefono').value.trim() };
+  try {
+    if (id) await apiFetch(`/sedes/${id}`, { method: 'PUT', body: JSON.stringify(datos) });
+    else await apiFetch('/sedes', { method: 'POST', body: JSON.stringify(datos) });
+    toast('Sede guardada', 'success');
+    cerrarModal('modal-sede');
+    cargarSedes();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function desactivarSede(id) {
+  if (!confirm('¿Desactivar esta sede?')) return;
+  try {
+    await apiFetch(`/sedes/${id}`, { method: 'DELETE' });
+    toast('Sede desactivada', 'success');
+    cargarSedes();
+  } catch(e) { toast(e.message, 'error'); }
+}
+</script>
+</body>
+</html>

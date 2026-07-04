@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Horarios - Dojo System</title>
+<link rel="stylesheet" href="/css/estilos.css">
+<style>
+.grilla-wrap { overflow-x: auto; margin-top: 1rem; }
+.grilla {
+  display: grid;
+  grid-template-columns: 70px repeat(6, 1fr);
+  border-radius: 10px;
+  overflow: hidden;
+  min-width: 600px;
+  border: 1px solid var(--gris-medio);
+}
+.grilla-head {
+  background: var(--azul-oscuro); color: #fff;
+  font-weight: 700; font-size: .82rem; text-align: center;
+  padding: .6rem .3rem; text-transform: uppercase; letter-spacing: .04em;
+}
+.grilla-head.hoy { background: #e65100; }
+.grilla-hora {
+  background: var(--gris-claro); font-size: .78rem; font-weight: 700;
+  color: var(--texto-medio); text-align: center; padding: .5rem .2rem;
+  border-right: 1px solid var(--gris-medio); border-bottom: 1px solid var(--gris-medio);
+  display: flex; align-items: center; justify-content: center;
+}
+.grilla-celda {
+  border-right: 1px solid var(--gris-medio); border-bottom: 1px solid var(--gris-medio);
+  min-height: 48px; position: relative;
+}
+.bloque {
+  position: absolute; left: 2px; right: 2px; top: 2px; bottom: 2px;
+  border-radius: 6px; display: flex; flex-direction: column;
+  justify-content: center; align-items: center; text-align: center;
+  font-size: .72rem; font-weight: 700; cursor: pointer;
+  transition: opacity .2s, transform .2s; padding: 2px 4px;
+  border: none; color: #fff;
+}
+.bloque:hover { opacity: .85; transform: scale(1.02); }
+.bloque.seleccionado { outline: 3px solid #fff; box-shadow: 0 0 0 4px rgba(0,0,0,.3); }
+.bloque.pasado { opacity: .45; cursor: not-allowed; }
+.bloque.inscrito { outline: 3px solid #00e676; }
+.bloque-nombre { font-size: .75rem; font-weight: 800; }
+.bloque-instructor { font-size: .65rem; opacity: .9; margin-top: 2px; }
+.bloque-hora { font-size: .62rem; opacity: .8; }
+
+.colores-bloque { --b1:#4caf50; --b2:#1e90ff; --b3:#3f51b5; --b4:#ffc107; --b5:#ff9800; --b6:#e53935; --b7:#ab47bc; }
+
+.info-hoy-card {
+  background: linear-gradient(135deg,#e65100,#ff8f00);
+  border-radius: 12px; padding: 1rem 1.5rem; color: #fff;
+  display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem;
+}
+.badge-instructor { background: rgba(255,255,255,.2); border-radius: 20px; padding: .2rem .7rem; font-size: .8rem; margin-top: .3rem; display: inline-block; }
+
+.modal-bloque-body { display: flex; flex-direction: column; gap: .75rem; }
+.modal-bloque-body .info-row { display: flex; justify-content: space-between; font-size: .9rem; }
+.modal-bloque-body .info-row span:first-child { color: var(--texto-medio); }
+.modal-bloque-body .info-row span:last-child { font-weight: 600; }
+</style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div style="display:flex;align-items:center;gap:.75rem">
+    <button class="hamburger" id="hamburger">☰</button>
+    <a href="/dashboard.html" class="navbar-brand">⛩️ DOJO <span>SYSTEM</span></a>
+  </div>
+  <div class="nav-user">
+    <img id="nav-foto" src="/img/avatar-default.png" alt="foto">
+    <div><div style="font-size:.85rem;font-weight:600" id="nav-nombre"></div><div style="font-size:.72rem;opacity:.7" id="nav-rol"></div></div>
+    <button class="btn-logout" id="btn-logout">Salir</button>
+  </div>
+</nav>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-label">Mi Espacio</div>
+    <a href="/horarios.html" class="sidebar-link active"><span class="icon">📅</span> Mis Horarios</a>
+    <a href="/tienda.html" class="sidebar-link"><span class="icon">🛍️</span> Tienda</a>
+    <div class="sidebar-label">Mi Cuenta</div>
+    <a href="/perfil.html" class="sidebar-link"><span class="icon">👤</span> Mi Perfil</a>
+  </aside>
+
+  <main class="main-content colores-bloque">
+    <div class="page-title">📅 Horarios de Clases</div>
+
+    <div id="info-hoy"></div>
+
+    <div class="card">
+      <div class="card-header" style="flex-wrap:wrap;gap:.75rem">
+        <div class="card-title">📆 Grilla Semanal</div>
+        <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+          <select id="sel-sede" class="form-control" style="width:180px" onchange="cargarHorarios()">
+            <option value="">Todas las sedes</option>
+          </select>
+          <span id="rango-semana" style="font-size:.82rem;color:var(--texto-medio)"></span>
+        </div>
+      </div>
+
+      <div class="grilla-wrap">
+        <div class="grilla" id="grilla"></div>
+      </div>
+
+      <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-top:1rem;font-size:.78rem">
+        <span>🟩 Bloque 1 &nbsp; 🟦 Bloque 2 &nbsp; 🟪 Bloque 3 &nbsp; 🟨 Bloque 4 &nbsp; 🟧 Bloque 5 &nbsp; 🟥 Bloque 6 &nbsp; 🟣 Bloque 7</span>
+        <span style="color:var(--texto-medio)">| <span style="border:2px solid #00e676;border-radius:4px;padding:0 4px">Verde</span> = Tu bloque inscrito &nbsp; <span style="opacity:.45">Opaco</span> = Hora pasada</span>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- MODAL SELECCIONAR BLOQUE -->
+<div class="modal-overlay" id="modal-bloque">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">📅 Reservar Clase de Hoy</span>
+      <button class="modal-close">✕</button>
+    </div>
+    <div class="modal-body modal-bloque-body" id="modal-bloque-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="cerrarModal('modal-bloque')">Cancelar</button>
+      <button class="btn btn-primary" id="btn-confirmar-bloque" onclick="confirmarBloque()">✅ Confirmar Asistencia</button>
+    </div>
+  </div>
+</div>
+
+<div id="spinner" class="spinner-overlay"><div class="spinner"></div></div>
+
+<script src="/js/app.js"></script>
+<script>
+const user = requireAuth(['ESTUDIANTE']);
+const DIAS = ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+const DIA_MAP = { lunes:0, martes:1, 'miércoles':2, miercoles:2, jueves:3, viernes:4, sábado:5, sabado:5 };
+const COLORES = ['#4caf50','#1e90ff','#3f51b5','#ffc107','#ff9800','#e53935','#ab47bc'];
+
+let horarios = [], estudianteData = null, asistenciaHoy = null, bloqueSeleccionado = null;
+
+// Horas únicas para las filas de la grilla
+const HORAS = ['06:00','07:00','08:00','09:00','10:00','11:00','12:00',
+               '16:00','17:00','18:00','19:00','20:00','21:00'];
+
+if (user) {
+  cargarSedes();
+  cargarHorarios();
+}
+
+async function cargarSedes() {
+  const sedes = await apiFetch('/sedes');
+  const sel = document.getElementById('sel-sede');
+  sedes.forEach(s => sel.innerHTML += `<option value="${s.id}">${s.nombre}</option>`);
+  // Si el estudiante tiene sede asignada, preseleccionarla
+  const perfil = await apiFetch('/perfil');
+  if (perfil.sedeId) sel.value = perfil.sedeId;
+}
+
+async function cargarHorarios() {
+  const sedeId = document.getElementById('sel-sede').value;
+  const url = sedeId ? `/horarios?sedeId=${sedeId}` : '/horarios';
+
+  const hoy = new Date();
+  const diaSemana = hoy.getDay();
+  const diffLunes = diaSemana === 0 ? -6 : 1 - diaSemana;
+  const lunes = new Date(hoy); lunes.setDate(hoy.getDate() + diffLunes);
+  const sabado = new Date(lunes); sabado.setDate(lunes.getDate() + 5);
+  document.getElementById('rango-semana').textContent =
+    `${lunes.toLocaleDateString('es-PE',{day:'2-digit',month:'short'})} – ${sabado.toLocaleDateString('es-PE',{day:'2-digit',month:'short',year:'numeric'})}`;
+
+  [horarios, estudianteData] = await Promise.all([
+    apiFetch(url),
+    apiFetch(`/estudiantes/usuario/${user.id}`).catch(() => null)
+  ]);
+
+  // Asistencia de hoy
+  const fechaHoy = hoy.toISOString().split('T')[0];
+  const asistencias = await apiFetch(`/asistencias/fecha/${fechaHoy}`).catch(() => []);
+  asistenciaHoy = estudianteData ? asistencias.find(a => a.estudianteId == estudianteData.id) : null;
+
+  renderGrilla(hoy);
+  renderInfoHoy(hoy);
+}
+
+function renderGrilla(hoy) {
+  const hoyIdx = hoy.getDay() === 0 ? -1 : hoy.getDay() - 1;
+  const horaActual = hoy.getHours() * 60 + hoy.getMinutes();
+
+  // Calcular horas únicas de los bloques
+  const horasSet = new Set();
+  horarios.forEach(h => { horasSet.add(h.horaInicio); horasSet.add(h.horaFin); });
+  const horasOrdenadas = [...horasSet].sort();
+
+  // Armar filas: cada bloque ocupa desde horaInicio hasta horaFin
+  const grid = document.getElementById('grilla');
+
+  // Cabeceras
+  let html = '<div class="grilla-head">Hora</div>';
+  const lunes = new Date(hoy);
+  const diffL = hoy.getDay() === 0 ? -6 : 1 - hoy.getDay();
+  lunes.setDate(hoy.getDate() + diffL);
+  DIAS.forEach((d, i) => {
+    const fecha = new Date(lunes); fecha.setDate(lunes.getDate() + i);
+    const esHoy = i === hoyIdx;
+    html += `<div class="grilla-head ${esHoy ? 'hoy' : ''}">${d}<br><small style="font-weight:400;font-size:.7rem">${fecha.toLocaleDateString('es-PE',{day:'2-digit',month:'short'})}</small></div>`;
+  });
+
+  // Filas por hora
+  horasOrdenadas.forEach(hora => {
+    html += `<div class="grilla-hora">${hora}</div>`;
+    DIAS.forEach((_, dIdx) => {
+      // Buscar bloque que inicia en esta hora y aplica este día
+      const bloque = horarios.find(h => {
+        if (h.horaInicio !== hora) return false;
+        const dias = h.diasSemana.split(',').map(d => d.trim().toLowerCase());
+        return dias.some(d => DIA_MAP[d] === dIdx);
+      });
+
+      if (bloque) {
+        const colorIdx = parseInt(bloque.nombre.replace(/\D/g,'')) - 1;
+        const color = COLORES[colorIdx % COLORES.length];
+        const esHoyDia = dIdx === hoyIdx;
+
+        // Calcular si está pasado
+        const [hh, mm] = bloque.horaFin.split(':').map(Number);
+        const minFin = hh * 60 + mm;
+        const pasado = esHoyDia && horaActual > minFin;
+
+        const inscrito = estudianteData?.horarioId == bloque.id;
+        const clases = ['bloque', pasado ? 'pasado' : '', inscrito ? 'inscrito' : ''].join(' ');
+
+        // Calcular rowspan basado en duración
+        const [hi, mi] = bloque.horaInicio.split(':').map(Number);
+        const [hf, mf] = bloque.horaFin.split(':').map(Number);
+        const durHoras = (hf * 60 + mf - hi * 60 - mi) / 60;
+
+        html += `<div class="grilla-celda" style="grid-row: span ${Math.round(durHoras)}">
+          <button class="${clases}" style="background:${color}"
+            onclick="${esHoyDia && !pasado ? `abrirBloque(${bloque.id})` : ''}"
+            title="${bloque.nombre} — ${bloque.instructorNombre || ''} — ${bloque.horaInicio}-${bloque.horaFin}">
+            <span class="bloque-nombre">${bloque.nombre}</span>
+            ${bloque.instructorNombre ? `<span class="bloque-instructor">👤 ${bloque.instructorNombre.split(' ')[0]}</span>` : ''}
+            <span class="bloque-hora">${bloque.horaInicio}-${bloque.horaFin}</span>
+          </button>
+        </div>`;
+      } else {
+        html += `<div class="grilla-celda"></div>`;
+      }
+    });
+  });
+
+  grid.innerHTML = html;
+}
+
+function renderInfoHoy(hoy) {
+  const hoyIdx = hoy.getDay() === 0 ? -1 : hoy.getDay() - 1;
+  const horaActual = hoy.getHours() * 60 + hoy.getMinutes();
+  const el = document.getElementById('info-hoy');
+
+  // Bloques de hoy
+  const bloquesHoy = horarios.filter(h => {
+    const dias = h.diasSemana.split(',').map(d => d.trim().toLowerCase());
+    return dias.some(d => DIA_MAP[d] === hoyIdx);
+  });
+
+  // Bloque en curso ahora
+  const ahora = bloquesHoy.find(h => {
+    const [hi,mi] = h.horaInicio.split(':').map(Number);
+    const [hf,mf] = h.horaFin.split(':').map(Number);
+    return horaActual >= hi*60+mi && horaActual < hf*60+mf;
+  });
+
+  if (ahora) {
+    el.innerHTML = `<div class="info-hoy-card">
+      <div style="font-size:2.5rem">🥋</div>
+      <div>
+        <div style="font-weight:800;font-size:1.1rem">¡Clase en curso ahora! — ${ahora.nombre}</div>
+        <div style="opacity:.9">⏰ ${ahora.horaInicio} – ${ahora.horaFin}</div>
+        ${ahora.instructorNombre ? `<span class="badge-instructor">👤 Instructor: ${ahora.instructorNombre}</span>` : ''}
+        ${asistenciaHoy ? '<span class="badge-instructor" style="background:rgba(0,230,118,.3)">✅ Ya registraste asistencia hoy</span>' : ''}
+      </div>
+    </div>`;
+  } else if (asistenciaHoy) {
+    el.innerHTML = `<div class="alert alert-success" style="margin-bottom:1rem">✅ Ya registraste tu asistencia de hoy. ¡Buen entrenamiento!</div>`;
+  } else if (bloquesHoy.length === 0) {
+    el.innerHTML = `<div class="alert alert-info" style="margin-bottom:1rem">📅 No hay clases programadas para hoy en esta sede.</div>`;
+  }
+}
+
+function abrirBloque(id) {
+  if (asistenciaHoy) { toast('Ya registraste asistencia hoy', 'info'); return; }
+  const b = horarios.find(h => h.id == id);
+  if (!b) return;
+  bloqueSeleccionado = b;
+
+  const hoy = new Date();
+  const horaActual = hoy.getHours() * 60 + hoy.getMinutes();
+  const [hf, mf] = b.horaFin.split(':').map(Number);
+  if (horaActual > hf * 60 + mf) { toast('La hora de este bloque ya pasó', 'error'); return; }
+
+  document.getElementById('modal-bloque-body').innerHTML = `
+    <div class="info-row"><span>Bloque</span><span>${b.nombre}</span></div>
+    <div class="info-row"><span>Horario</span><span>${b.horaInicio} – ${b.horaFin}</span></div>
+    <div class="info-row"><span>Instructor</span><span>${b.instructorNombre || 'Por asignar'}</span></div>
+    <div class="info-row"><span>Sede</span><span>${b.sedeNombre || '-'}</span></div>
+    <div class="info-row"><span>Días</span><span>${b.diasSemana}</span></div>
+    <div style="background:var(--azul-suave);border-radius:8px;padding:.75rem;font-size:.85rem;color:var(--texto-medio)">
+      ⚠️ Solo puedes registrar asistencia <strong>una vez por día</strong> y mientras la clase no haya terminado.
+    </div>`;
+  abrirModal('modal-bloque');
+}
+
+async function confirmarBloque() {
+  if (!bloqueSeleccionado || !estudianteData) return;
+  try {
+    await apiFetch('/asistencias', {
+      method: 'POST',
+      body: JSON.stringify({
+        estudianteId: estudianteData.id,
+        horarioId: bloqueSeleccionado.id,
+        fecha: new Date().toISOString().split('T')[0],
+        estado: 'PRESENTE'
+      })
+    });
+    toast('✅ Asistencia registrada correctamente', 'success');
+    cerrarModal('modal-bloque');
+    cargarHorarios();
+  } catch(e) { toast(e.message, 'error'); }
+}
+</script>
+</body>
+</html>

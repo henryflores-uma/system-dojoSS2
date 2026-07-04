@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard - Dojo System</title>
+<link rel="stylesheet" href="/css/estilos.css">
+</head>
+<body>
+
+<!-- NAVBAR -->
+<nav class="navbar">
+  <div style="display:flex;align-items:center;gap:.75rem">
+    <button class="hamburger" id="hamburger">☰</button>
+    <a href="/dashboard.html" class="navbar-brand">⛩️ DOJO <span>SYSTEM</span></a>
+  </div>
+  <div class="navbar-nav" id="navbar-nav"></div>
+  <div class="nav-user">
+    <img id="nav-foto" src="/img/avatar-default.png" alt="foto">
+    <div>
+      <div style="font-size:.85rem;font-weight:600" id="nav-nombre"></div>
+      <div style="font-size:.72rem;opacity:.7" id="nav-rol"></div>
+    </div>
+    <button class="btn-logout" id="btn-logout">Salir</button>
+  </div>
+</nav>
+
+<div class="layout">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-label">Principal</div>
+    <a href="/dashboard.html" class="sidebar-link active" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">📊</span> Dashboard</a>
+    <a href="/horarios.html" class="sidebar-link" data-roles="ESTUDIANTE"><span class="icon">📅</span> Mis Horarios</a>
+    <a href="/estudiantes.html" class="sidebar-link" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">🥋</span> Estudiantes</a>
+    <a href="/asistencia.html" class="sidebar-link" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">📋</span> Asistencia</a>
+    <a href="/tienda.html" class="sidebar-link"><span class="icon">🛍️</span> Tienda</a>
+
+    <div class="sidebar-label" data-roles="DIRECTOR,SECRETARIA">Gestión</div>
+    <a href="/pagos.html" class="sidebar-link" data-roles="DIRECTOR,SECRETARIA"><span class="icon">💰</span> Pagos</a>
+    <a href="/usuarios.html" class="sidebar-link" data-roles="DIRECTOR"><span class="icon">👥</span> Usuarios</a>
+    <a href="/sedes.html" class="sidebar-link" data-roles="DIRECTOR"><span class="icon">📍</span> Sedes</a>
+
+    <div class="sidebar-label" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA">Reportes</div>
+    <a href="/reportes.html" class="sidebar-link" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">📈</span> Reportes</a>
+
+    <div class="sidebar-label">Mi Cuenta</div>
+    <a href="/perfil.html" class="sidebar-link"><span class="icon">👤</span> Mi Perfil</a>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main-content">
+    <div class="page-title">📊 Dashboard</div>
+
+    <div class="stats-grid" id="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon azul">🥋</div>
+        <div><div class="stat-value" id="stat-total">-</div><div class="stat-label">Total Estudiantes</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon verde">✅</div>
+        <div><div class="stat-value" id="stat-aldia">-</div><div class="stat-label">Al Día</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon rojo">⚠️</div>
+        <div><div class="stat-value" id="stat-morosos">-</div><div class="stat-label">Morosos</div></div>
+      </div>
+      <div class="stat-card" data-roles="DIRECTOR,SECRETARIA">
+        <div class="stat-icon naranja">💰</div>
+        <div><div class="stat-value" id="stat-recaudado">-</div><div class="stat-label">Recaudado este mes</div></div>
+      </div>
+    </div>
+
+    <!-- Asistencia hoy -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">📋 Asistencia de Hoy</div>
+        <a href="/asistencia.html" class="btn btn-outline btn-sm">Ver todo</a>
+      </div>
+      <div id="asistencia-hoy">
+        <div class="empty-state"><div class="icon">📋</div><p>Cargando...</p></div>
+      </div>
+    </div>
+
+    <!-- Morosos -->
+    <div class="card" data-roles="DIRECTOR,SECRETARIA">
+      <div class="card-header">
+        <div class="card-title">⚠️ Estudiantes con Pago Pendiente</div>
+        <a href="/pagos.html" class="btn btn-outline btn-sm">Gestionar</a>
+      </div>
+      <div id="lista-morosos">
+        <div class="empty-state"><div class="icon">💰</div><p>Cargando...</p></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="spinner" class="spinner-overlay"><div class="spinner"></div></div>
+
+<script src="/js/app.js"></script>
+<script>
+const user = requireAuth();
+if (user) {
+  if (user.rol === 'ESTUDIANTE') { window.location.href = '/horarios.html'; }
+  else cargarDashboard();
+}
+
+async function cargarDashboard() {
+  try {
+    const hoy = new Date();
+    const mes = hoy.getMonth() + 1, anio = hoy.getFullYear();
+
+    // Reporte financiero (solo director/secretaria)
+    if (['DIRECTOR','SECRETARIA'].includes(user.rol)) {
+      const reporte = await apiFetch(`/reportes/financiero?mes=${mes}&anio=${anio}`);
+      document.getElementById('stat-total').textContent = reporte.totalEstudiantes;
+      document.getElementById('stat-aldia').textContent = reporte.estudiantesAlDia;
+      document.getElementById('stat-morosos').textContent = reporte.estudiantesMorosos;
+      document.getElementById('stat-recaudado').textContent = formatMoney(reporte.totalRecaudado);
+      cargarMorosos(mes, anio);
+    } else {
+      const estudiantes = await apiFetch('/estudiantes');
+      document.getElementById('stat-total').textContent = estudiantes.length;
+      document.getElementById('stat-aldia').textContent = estudiantes.filter(e => e.alDia).length;
+      document.getElementById('stat-morosos').textContent = estudiantes.filter(e => !e.alDia).length;
+    }
+
+    cargarAsistenciaHoy();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function cargarAsistenciaHoy() {
+  const hoy = new Date().toISOString().split('T')[0];
+  const asistencias = await apiFetch(`/asistencias/fecha/${hoy}`);
+  const el = document.getElementById('asistencia-hoy');
+  if (!asistencias.length) { el.innerHTML = '<div class="empty-state"><div class="icon">📋</div><p>Sin registros hoy</p></div>'; return; }
+  const estados = { PRESENTE: 'badge-verde', AUSENTE: 'badge-rojo', TARDANZA: 'badge-naranja', JUSTIFICADO: 'badge-azul' };
+  el.innerHTML = `<div class="tabla-container"><table>
+    <thead><tr><th>Estudiante</th><th>Estado</th></tr></thead>
+    <tbody>${asistencias.slice(0,8).map(a => `
+      <tr><td>${a.estudianteNombres} ${a.estudianteApellidos}</td>
+      <td><span class="badge ${estados[a.estado]}">${a.estado}</span></td></tr>`).join('')}
+    </tbody></table></div>`;
+}
+
+async function cargarMorosos(mes, anio) {
+  const morosos = await apiFetch(`/estudiantes/morosos?mes=${mes}&anio=${anio}`);
+  const el = document.getElementById('lista-morosos');
+  if (!morosos.length) { el.innerHTML = '<div class="empty-state"><div class="icon">✅</div><p>Todos al día este mes</p></div>'; return; }
+  el.innerHTML = `<div class="tabla-container"><table>
+    <thead><tr><th>Estudiante</th><th>Cinturón</th><th>Acciones</th></tr></thead>
+    <tbody>${morosos.slice(0,6).map(e => `
+      <tr><td>${e.nombres} ${e.apellidos}</td>
+      <td>${e.cinturonNombre ? `<span class="cinturon-badge" style="background:${e.cinturonColor};color:${colorCinturon(e.cinturonColor)};border-color:${e.cinturonColor}">${e.cinturonNombre}</span>` : '-'}</td>
+      <td><a href="/pagos.html" class="btn btn-success btn-sm">Registrar Pago</a></td></tr>`).join('')}
+    </tbody></table></div>`;
+}
+</script>
+</body>
+</html>

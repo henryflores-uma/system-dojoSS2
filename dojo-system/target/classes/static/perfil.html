@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mi Perfil - Dojo System</title>
+<link rel="stylesheet" href="/css/estilos.css">
+</head>
+<body>
+
+<nav class="navbar">
+  <div style="display:flex;align-items:center;gap:.75rem">
+    <button class="hamburger" id="hamburger">☰</button>
+    <a href="/dashboard.html" class="navbar-brand">⛩️ DOJO <span>SYSTEM</span></a>
+  </div>
+  <div class="nav-user">
+    <img id="nav-foto" src="/img/avatar-default.png" alt="foto">
+    <div><div style="font-size:.85rem;font-weight:600" id="nav-nombre"></div><div style="font-size:.72rem;opacity:.7" id="nav-rol"></div></div>
+    <button class="btn-logout" id="btn-logout">Salir</button>
+  </div>
+</nav>
+
+<div class="layout">
+    <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-label">Principal</div>
+    <a href="/dashboard.html" class="sidebar-link active" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">📊</span> Dashboard</a>
+    <a href="/horarios.html" class="sidebar-link" data-roles="ESTUDIANTE"><span class="icon">📅</span> Mis Horarios</a>
+    <a href="/estudiantes.html" class="sidebar-link" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">🥋</span> Estudiantes</a>
+    <a href="/asistencia.html" class="sidebar-link" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">📋</span> Asistencia</a>
+    <a href="/tienda.html" class="sidebar-link"><span class="icon">🛍️</span> Tienda</a>
+
+    <div class="sidebar-label" data-roles="DIRECTOR,SECRETARIA">Gestión</div>
+    <a href="/pagos.html" class="sidebar-link" data-roles="DIRECTOR,SECRETARIA"><span class="icon">💰</span> Pagos</a>
+    <a href="/usuarios.html" class="sidebar-link" data-roles="DIRECTOR"><span class="icon">👥</span> Usuarios</a>
+    <a href="/sedes.html" class="sidebar-link" data-roles="DIRECTOR"><span class="icon">📍</span> Sedes</a>
+
+    <div class="sidebar-label" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA">Reportes</div>
+    <a href="/reportes.html" class="sidebar-link" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">📈</span> Reportes</a>
+
+    <div class="sidebar-label">Mi Cuenta</div>
+    <a href="/perfil.html" class="sidebar-link"><span class="icon">👤</span> Mi Perfil</a>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-title">👤 Mi Perfil</div>
+
+    <div style="display:grid;grid-template-columns:300px 1fr;gap:1.5rem;flex-wrap:wrap" id="perfil-layout">
+
+      <!-- Foto y resumen -->
+      <div class="card" style="text-align:center">
+        <div class="foto-upload-area" id="foto-area" style="margin-bottom:1rem">
+          <img id="foto-preview" src="/img/avatar-default.png" style="width:120px;height:120px;border-radius:50%;object-fit:cover;margin:0 auto .5rem;display:block;border:4px solid var(--azul-claro)">
+          <p style="font-size:.78rem;color:var(--texto-medio)">Click para cambiar foto</p>
+          <input type="file" id="foto-input" accept="image/*">
+        </div>
+        <h3 id="perfil-nombre"></h3>
+        <p id="perfil-rol" style="color:var(--texto-medio);margin:.25rem 0"></p>
+        <p id="perfil-email" style="font-size:.85rem;color:var(--texto-medio)"></p>
+        <div class="alert alert-info" style="margin-top:1rem;font-size:.82rem">
+          🔒 El DNI no puede ser modificado
+        </div>
+      </div>
+
+      <!-- Formulario datos -->
+      <div class="card">
+        <div class="card-title" style="margin-bottom:1.25rem">Editar Datos Personales</div>
+        <div id="alerta-perfil"></div>
+        <form id="form-perfil">
+          <div class="form-group">
+            <label class="form-label">DNI</label>
+            <input type="text" id="p-dni" class="form-control" disabled>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Nombres *</label>
+              <input type="text" id="p-nombres" class="form-control" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Apellidos *</label>
+              <input type="text" id="p-apellidos" class="form-control" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email *</label>
+            <input type="email" id="p-email" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Teléfono</label>
+            <input type="text" id="p-telefono" class="form-control">
+          </div>
+
+          <div style="border-top:1px solid var(--gris-medio);padding-top:1rem;margin-top:1rem">
+            <div class="card-title" style="margin-bottom:1rem;font-size:.95rem">🔑 Cambiar Contraseña</div>
+            <div class="form-group">
+              <label class="form-label">Nueva Contraseña</label>
+              <input type="password" id="p-contrasena" class="form-control" placeholder="Dejar vacío para no cambiar">
+            </div>
+          </div>
+
+          <!-- Horario (solo estudiante) -->
+          <div id="seccion-horario" style="display:none;border-top:1px solid var(--gris-medio);padding-top:1rem;margin-top:1rem">
+            <div class="card-title" style="margin-bottom:1rem;font-size:.95rem">🕐 Mi Horario</div>
+            <div class="form-group">
+              <label class="form-label">Horario de Entrenamiento</label>
+              <select id="p-horario" class="form-control">
+                <option value="">Sin horario</option>
+              </select>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="margin-top:.5rem">💾 Guardar Cambios</button>
+        </form>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="spinner" class="spinner-overlay"><div class="spinner"></div></div>
+
+<script src="/js/app.js"></script>
+<script>
+const user = requireAuth();
+let estudianteData = null;
+
+if (user) {
+  initFotoUpload('foto-area', 'foto-input', 'foto-preview');
+  if (window.innerWidth < 768) document.getElementById('perfil-layout').style.gridTemplateColumns = '1fr';
+  cargarPerfil();
+}
+
+async function cargarPerfil() {
+  const perfil = await apiFetch('/perfil');
+  document.getElementById('p-dni').value = perfil.dni;
+  document.getElementById('p-nombres').value = perfil.nombres;
+  document.getElementById('p-apellidos').value = perfil.apellidos;
+  document.getElementById('p-email').value = perfil.email;
+  document.getElementById('p-telefono').value = perfil.telefono || '';
+  document.getElementById('perfil-nombre').textContent = perfil.nombres + ' ' + perfil.apellidos;
+  document.getElementById('perfil-email').textContent = perfil.email;
+  document.getElementById('perfil-rol').textContent = perfil.rol;
+  if (perfil.fotoPerfil) document.getElementById('foto-preview').src = perfil.fotoPerfil;
+
+  // Si es estudiante, cargar horario
+  if (perfil.rol === 'ESTUDIANTE') {
+    document.getElementById('seccion-horario').style.display = 'block';
+    const horarios = await apiFetch('/horarios');
+    const sel = document.getElementById('p-horario');
+    horarios.forEach(h => {
+      const o = document.createElement('option'); o.value = h.id;
+      o.textContent = h.nombre + ' (' + h.horaInicio + '-' + h.horaFin + ')';
+      sel.appendChild(o);
+    });
+    try {
+      estudianteData = await apiFetch(`/estudiantes/usuario/${perfil.id}`).catch(() => null);
+      if (estudianteData?.horarioId) sel.value = estudianteData.horarioId;
+    } catch {}
+  }
+}
+
+document.getElementById('form-perfil').addEventListener('submit', async e => {
+  e.preventDefault();
+  const datos = {
+    nombres: document.getElementById('p-nombres').value,
+    apellidos: document.getElementById('p-apellidos').value,
+    email: document.getElementById('p-email').value,
+    telefono: document.getElementById('p-telefono').value,
+    contrasena: document.getElementById('p-contrasena').value || undefined
+  };
+  const fd = buildFormData(datos, document.getElementById('foto-input'), 'foto');
+  const alerta = document.getElementById('alerta-perfil');
+  try {
+    const actualizado = await apiFetch('/perfil', { method: 'PUT', body: fd });
+    // Actualizar sesión local
+    const sesion = getUser();
+    sesion.nombres = actualizado.nombres; sesion.apellidos = actualizado.apellidos;
+    sesion.email = actualizado.email; sesion.fotoPerfil = actualizado.fotoPerfil;
+    localStorage.setItem('user', JSON.stringify(sesion));
+    // Actualizar horario si es estudiante
+    const horarioId = document.getElementById('p-horario').value;
+    if (estudianteData && horarioId) await apiFetch(`/estudiantes/${estudianteData.id}/horario`, { method: 'PATCH', body: JSON.stringify({ horarioId: parseInt(horarioId) }) });
+    alerta.innerHTML = '<div class="alert alert-success">✅ Perfil actualizado correctamente</div>';
+    document.getElementById('p-contrasena').value = '';
+  } catch(err) {
+    alerta.innerHTML = `<div class="alert alert-danger">⚠️ ${err.message}</div>`;
+  }
+});
+</script>
+</body>
+</html>

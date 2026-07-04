@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Usuarios - Dojo System</title>
+<link rel="stylesheet" href="/css/estilos.css">
+<style>
+.rol-tabs { display:flex; gap:.5rem; flex-wrap:wrap; margin-bottom:1.25rem; }
+.rol-tab {
+  padding:.45rem 1rem; border-radius:20px; border:2px solid var(--gris-medio);
+  cursor:pointer; font-size:.82rem; font-weight:600; transition:var(--transicion);
+  background:transparent; color:var(--texto-medio);
+}
+.rol-tab.active { background:var(--azul-medio); color:var(--blanco); border-color:var(--azul-medio); }
+.rol-tab:hover:not(.active) { border-color:var(--azul-claro); color:var(--azul-claro); }
+.sede-badge { font-size:.75rem; background:var(--gris-claro); padding:.2rem .55rem; border-radius:12px; color:var(--texto-medio); }
+</style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div style="display:flex;align-items:center;gap:.75rem">
+    <button class="hamburger" id="hamburger">☰</button>
+    <a href="/dashboard.html" class="navbar-brand">⛩️ DOJO <span>SYSTEM</span></a>
+  </div>
+  <div class="nav-user">
+    <img id="nav-foto" src="/img/avatar-default.png" alt="foto">
+    <div><div style="font-size:.85rem;font-weight:600" id="nav-nombre"></div><div style="font-size:.72rem;opacity:.7" id="nav-rol"></div></div>
+    <button class="btn-logout" id="btn-logout">Salir</button>
+  </div>
+</nav>
+
+<div class="layout">
+    <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-label">Principal</div>
+    <a href="/dashboard.html" class="sidebar-link active" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">📊</span> Dashboard</a>
+    <a href="/horarios.html" class="sidebar-link" data-roles="ESTUDIANTE"><span class="icon">📅</span> Mis Horarios</a>
+    <a href="/estudiantes.html" class="sidebar-link" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">🥋</span> Estudiantes</a>
+    <a href="/asistencia.html" class="sidebar-link" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">📋</span> Asistencia</a>
+    <a href="/tienda.html" class="sidebar-link"><span class="icon">🛍️</span> Tienda</a>
+
+    <div class="sidebar-label" data-roles="DIRECTOR,SECRETARIA">Gestión</div>
+    <a href="/pagos.html" class="sidebar-link" data-roles="DIRECTOR,SECRETARIA"><span class="icon">💰</span> Pagos</a>
+    <a href="/usuarios.html" class="sidebar-link" data-roles="DIRECTOR"><span class="icon">👥</span> Usuarios</a>
+    <a href="/sedes.html" class="sidebar-link" data-roles="DIRECTOR"><span class="icon">📍</span> Sedes</a>
+
+    <div class="sidebar-label" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA">Reportes</div>
+    <a href="/reportes.html" class="sidebar-link" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">📈</span> Reportes</a>
+
+    <div class="sidebar-label">Mi Cuenta</div>
+    <a href="/perfil.html" class="sidebar-link"><span class="icon">👤</span> Mi Perfil</a>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-title">👥 Gestión de Usuarios</div>
+
+    <div class="card">
+      <div class="card-header" style="flex-wrap:wrap;gap:.75rem">
+        <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:center">
+          <input type="text" id="buscador" class="form-control" placeholder="🔍 Buscar..." style="max-width:240px">
+          <select id="filtro-sede" class="form-control" style="max-width:180px">
+            <option value="">Todas las sedes</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" onclick="abrirModalNuevo()">➕ Nuevo Usuario</button>
+      </div>
+
+      <!-- Tabs de roles -->
+      <div class="rol-tabs">
+        <button class="rol-tab active" data-rol="" onclick="cambiarTab(this,'')">🌐 Todos</button>
+        <button class="rol-tab" data-rol="DIRECTOR" onclick="cambiarTab(this,'DIRECTOR')">🎖️ Directores</button>
+        <button class="rol-tab" data-rol="INSTRUCTOR" onclick="cambiarTab(this,'INSTRUCTOR')">🥋 Instructores</button>
+        <button class="rol-tab" data-rol="SECRETARIA" onclick="cambiarTab(this,'SECRETARIA')">📋 Secretarias</button>
+        <button class="rol-tab" data-rol="ESTUDIANTE" onclick="cambiarTab(this,'ESTUDIANTE')">🎓 Estudiantes</button>
+      </div>
+
+      <div class="tabla-container">
+        <table>
+          <thead><tr><th>Foto</th><th>DNI</th><th>Nombre</th><th>Email</th><th>Rol</th><th>Sede</th><th>Estado</th><th>Acciones</th></tr></thead>
+          <tbody id="tabla-usuarios"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- MODAL USUARIO -->
+<div class="modal-overlay" id="modal-usuario">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-titulo">Nuevo Usuario</span>
+      <button class="modal-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="usr-id">
+      <div class="foto-upload-area" id="foto-area" style="margin-bottom:1rem">
+        <img id="foto-preview" src="/img/avatar-default.png" class="foto-preview">
+        <p style="font-size:.78rem;color:var(--texto-medio)">Click para subir foto</p>
+        <input type="file" id="foto-input" accept="image/*">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">DNI * <small style="color:var(--texto-medio)">(solo números, 8 dígitos)</small></label>
+          <input type="text" id="usr-dni" class="form-control" maxlength="8" placeholder="12345678" inputmode="numeric">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Teléfono <small style="color:var(--texto-medio)">(máx. 9 dígitos)</small></label>
+          <input type="text" id="usr-telefono" class="form-control" maxlength="9" inputmode="numeric">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Nombres *</label>
+          <input type="text" id="usr-nombres" class="form-control">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Apellidos *</label>
+          <input type="text" id="usr-apellidos" class="form-control">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email *</label>
+        <input type="email" id="usr-email" class="form-control">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Contraseña</label>
+          <input type="password" id="usr-contrasena" class="form-control" placeholder="Dejar vacío para no cambiar">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Rol *</label>
+          <select id="usr-rol" class="form-control" onchange="toggleSede()">
+            <option value="DIRECTOR">🎖️ Director</option>
+            <option value="INSTRUCTOR">🥋 Instructor</option>
+            <option value="SECRETARIA">📋 Secretaria</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group" id="grupo-sede">
+        <label class="form-label">Sede * <small style="color:var(--texto-medio)">(obligatorio para no-directores)</small></label>
+        <select id="usr-sede" class="form-control">
+          <option value="">Seleccionar sede...</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="cerrarModal('modal-usuario')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarUsuario()">💾 Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div id="spinner" class="spinner-overlay"><div class="spinner"></div></div>
+
+<script src="/js/app.js"></script>
+<script>
+const user = requireAuth(['DIRECTOR']);
+let usuarios = [], sedes = [], tabActiva = '';
+
+if (user) {
+  initFotoUpload('foto-area', 'foto-input', 'foto-preview');
+  cargarDatos();
+  // Validaciones de input
+  document.getElementById('usr-dni').addEventListener('input', function() {
+    this.value = this.value.replace(/\D/g,'').slice(0,8);
+  });
+  document.getElementById('usr-telefono').addEventListener('input', function() {
+    this.value = this.value.replace(/\D/g,'').slice(0,9);
+  });
+}
+
+async function cargarDatos() {
+  [usuarios, sedes] = await Promise.all([
+    apiFetch('/usuarios'),
+    apiFetch('/sedes')
+  ]);
+
+  // Limpiar y repoblar selects
+  const selSede = document.getElementById('usr-sede');
+  const filtroSede = document.getElementById('filtro-sede');
+  selSede.innerHTML = '<option value="">Seleccionar sede...</option>';
+  filtroSede.innerHTML = '<option value="">Todas las sedes</option>';
+  sedes.forEach(s => {
+    selSede.innerHTML += `<option value="${s.id}">${s.nombre}</option>`;
+    filtroSede.innerHTML += `<option value="${s.id}">${s.nombre}</option>`;
+  });
+  renderTabla();
+}
+
+const ROLES_LABEL = { DIRECTOR:'🎖️ Director', INSTRUCTOR:'🥋 Instructor', SECRETARIA:'📋 Secretaria', ESTUDIANTE:'🎓 Estudiante' };
+const ROLES_BADGE = { DIRECTOR:'badge-azul', INSTRUCTOR:'badge-verde', SECRETARIA:'badge-naranja', ESTUDIANTE:'badge-gris' };
+
+function renderTabla() {
+  const q = document.getElementById('buscador').value.toLowerCase();
+  const sedeF = document.getElementById('filtro-sede').value;
+  const lista = usuarios.filter(u => {
+    const matchRol = !tabActiva || u.rol === tabActiva;
+    const matchQ = !q || (u.nombres+' '+u.apellidos+u.email+u.dni).toLowerCase().includes(q);
+    const matchSede = !sedeF || String(u.sedeId ?? '') === sedeF;
+    return matchRol && matchQ && matchSede;
+  });
+
+  const tbody = document.getElementById('tabla-usuarios');
+  if (!lista.length) {
+    tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><div class="icon">👥</div><p>No hay usuarios</p></div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = lista.map(u => `
+    <tr>
+      <td><img class="avatar" src="${u.fotoPerfil || '/img/avatar-default.png'}"></td>
+      <td><span style="font-family:monospace">${u.dni}</span></td>
+      <td><strong>${u.nombres} ${u.apellidos}</strong><br><small style="color:var(--texto-medio)">${u.email}</small></td>
+      <td style="display:none">${u.email}</td>
+      <td><span class="badge ${ROLES_BADGE[u.rol] || 'badge-gris'}">${ROLES_LABEL[u.rol] || u.rol}</span></td>
+      <td>${u.sedeNombre ? `<span class="sede-badge">📍 ${u.sedeNombre}</span>` : '<span style="color:var(--texto-medio);font-size:.8rem">—</span>'}</td>
+      <td>${u.activo ? '<span class="badge badge-verde">Activo</span>' : '<span class="badge badge-rojo">Inactivo</span>'}</td>
+      <td>
+        ${u.rol !== 'ESTUDIANTE' ? `<button class="btn btn-primary btn-sm btn-icon" onclick="editarUsuario(${u.id})" title="Editar">✏️</button>` : ''}
+        ${u.activo && u.rol !== 'DIRECTOR' ? `<button class="btn btn-danger btn-sm btn-icon" onclick="desactivar(${u.id})" title="Desactivar">🚫</button>` : ''}
+        ${u.rol !== 'DIRECTOR' ? `<button class="btn btn-danger btn-sm btn-icon" onclick="eliminar(${u.id}, '${u.nombres} ${u.apellidos}')" title="Eliminar permanentemente" style="background:#7f1d1d">🗑️</button>` : ''}
+      </td>
+    </tr>`).join('');
+}
+
+function cambiarTab(btn, rol) {
+  document.querySelectorAll('.rol-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  tabActiva = rol;
+  renderTabla();
+}
+
+document.getElementById('buscador').addEventListener('input', renderTabla);
+document.getElementById('filtro-sede').addEventListener('change', renderTabla);
+
+function toggleSede() {
+  const rol = document.getElementById('usr-rol').value;
+  document.getElementById('grupo-sede').style.display = rol === 'DIRECTOR' ? 'none' : 'block';
+}
+
+function abrirModalNuevo() {
+  document.getElementById('modal-titulo').textContent = 'Nuevo Usuario';
+  document.getElementById('usr-id').value = '';
+  ['usr-dni','usr-nombres','usr-apellidos','usr-email','usr-telefono','usr-contrasena'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('usr-dni').disabled = false;
+  document.getElementById('usr-rol').value = 'INSTRUCTOR';
+  document.getElementById('usr-sede').value = '';
+  document.getElementById('foto-preview').src = '/img/avatar-default.png';
+  toggleSede();
+  abrirModal('modal-usuario');
+}
+
+function editarUsuario(id) {
+  const u = usuarios.find(x => x.id === id);
+  if (!u) return;
+  document.getElementById('modal-titulo').textContent = 'Editar Usuario';
+  document.getElementById('usr-id').value = u.id;
+  document.getElementById('usr-dni').value = u.dni; document.getElementById('usr-dni').disabled = true;
+  document.getElementById('usr-nombres').value = u.nombres;
+  document.getElementById('usr-apellidos').value = u.apellidos;
+  document.getElementById('usr-email').value = u.email;
+  document.getElementById('usr-telefono').value = u.telefono || '';
+  document.getElementById('usr-contrasena').value = '';
+  document.getElementById('usr-rol').value = u.rol;
+  document.getElementById('usr-sede').value = u.sedeId || '';
+  document.getElementById('foto-preview').src = u.fotoPerfil || '/img/avatar-default.png';
+  toggleSede();
+  abrirModal('modal-usuario');
+}
+
+async function guardarUsuario() {
+  const id = document.getElementById('usr-id').value;
+  const rol = document.getElementById('usr-rol').value;
+  const dni = document.getElementById('usr-dni').value;
+  const tel = document.getElementById('usr-telefono').value;
+  const sedeId = document.getElementById('usr-sede').value;
+
+  if (!dni || !/^\d{8}$/.test(dni)) { toast('El DNI debe tener exactamente 8 dígitos numéricos', 'error'); return; }
+  if (tel && !/^\d{1,9}$/.test(tel)) { toast('El teléfono debe ser numérico de máximo 9 dígitos', 'error'); return; }
+  if (rol !== 'DIRECTOR' && !sedeId) { toast('Debes seleccionar una sede', 'error'); return; }
+
+  const datos = {
+    dni,
+    nombres: document.getElementById('usr-nombres').value,
+    apellidos: document.getElementById('usr-apellidos').value,
+    email: document.getElementById('usr-email').value,
+    telefono: tel,
+    contrasena: document.getElementById('usr-contrasena').value || undefined,
+    rol,
+    sedeId: sedeId ? parseInt(sedeId) : null
+  };
+  const fd = buildFormData(datos, document.getElementById('foto-input'), 'foto');
+  try {
+    if (id) await apiFetch(`/usuarios/${id}`, { method: 'PUT', body: fd });
+    else await apiFetch('/usuarios', { method: 'POST', body: fd });
+    toast('Usuario guardado', 'success');
+    cerrarModal('modal-usuario');
+    cargarDatos();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function desactivar(id) {
+  if (!confirm('¿Desactivar este usuario?')) return;
+  try {
+    await apiFetch(`/usuarios/${id}`, { method: 'DELETE' });
+    toast('Usuario desactivado', 'success');
+    cargarDatos();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function eliminar(id, nombre) {
+  if (!confirm(`¿Eliminar permanentemente a ${nombre}? Esta acción no se puede deshacer.`)) return;
+  try {
+    await apiFetch(`/usuarios/${id}/eliminar`, { method: 'DELETE' });
+    toast('Usuario eliminado', 'success');
+    cargarDatos();
+  } catch(e) { toast(e.message, 'error'); }
+}
+</script>
+</body>
+</html>

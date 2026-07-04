@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reportes - Dojo System</title>
+<link rel="stylesheet" href="/css/estilos.css">
+<script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+.reporte-financiero-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:1rem; }
+.rep-stat {
+  background: var(--blanco);
+  border-radius: 12px;
+  padding: 1.25rem;
+  box-shadow: var(--sombra);
+  display: flex; flex-direction:column; align-items:center; text-align:center;
+  border-top: 4px solid var(--azul-medio);
+  transition: var(--transicion);
+}
+.rep-stat:hover { transform:translateY(-2px); }
+.rep-stat .rep-icon { font-size:2rem; margin-bottom:.5rem; }
+.rep-stat .rep-valor { font-size:1.5rem; font-weight:800; color:var(--azul-oscuro); }
+.rep-stat .rep-label { font-size:.78rem; color:var(--texto-medio); margin-top:.2rem; }
+.asis-resumen { display:flex; gap:.75rem; flex-wrap:wrap; margin-bottom:1rem; }
+.cint-bar-container { margin-bottom:.65rem; }
+.cint-bar-label { display:flex; justify-content:space-between; font-size:.82rem; margin-bottom:.25rem; }
+.cint-bar-track { background:var(--gris-medio); border-radius:4px; height:10px; overflow:hidden; }
+.cint-bar-fill { height:100%; border-radius:4px; transition:width .6s ease; }
+</style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div style="display:flex;align-items:center;gap:.75rem">
+    <button class="hamburger" id="hamburger">☰</button>
+    <a href="/dashboard.html" class="navbar-brand">⛩️ DOJO <span>SYSTEM</span></a>
+  </div>
+  <div class="nav-user">
+    <img id="nav-foto" src="/img/avatar-default.png" alt="foto">
+    <div><div style="font-size:.85rem;font-weight:600" id="nav-nombre"></div><div style="font-size:.72rem;opacity:.7" id="nav-rol"></div></div>
+    <button class="btn-logout" id="btn-logout">Salir</button>
+  </div>
+</nav>
+
+<div class="layout">
+    <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-label">Principal</div>
+    <a href="/dashboard.html" class="sidebar-link active" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">📊</span> Dashboard</a>
+    <a href="/horarios.html" class="sidebar-link" data-roles="ESTUDIANTE"><span class="icon">📅</span> Mis Horarios</a>
+    <a href="/estudiantes.html" class="sidebar-link" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">🥋</span> Estudiantes</a>
+    <a href="/asistencia.html" class="sidebar-link" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">📋</span> Asistencia</a>
+    <a href="/tienda.html" class="sidebar-link"><span class="icon">🛍️</span> Tienda</a>
+
+    <div class="sidebar-label" data-roles="DIRECTOR,SECRETARIA">Gestión</div>
+    <a href="/pagos.html" class="sidebar-link" data-roles="DIRECTOR,SECRETARIA"><span class="icon">💰</span> Pagos</a>
+    <a href="/usuarios.html" class="sidebar-link" data-roles="DIRECTOR"><span class="icon">👥</span> Usuarios</a>
+    <a href="/sedes.html" class="sidebar-link" data-roles="DIRECTOR"><span class="icon">📍</span> Sedes</a>
+
+    <div class="sidebar-label" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA">Reportes</div>
+    <a href="/reportes.html" class="sidebar-link" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">📈</span> Reportes</a>
+
+    <div class="sidebar-label">Mi Cuenta</div>
+    <a href="/perfil.html" class="sidebar-link"><span class="icon">👤</span> Mi Perfil</a>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-title">📈 Reportes</div>
+
+    <div class="card">
+      <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-end">
+        <div class="form-group" style="margin:0">
+          <label class="form-label">Mes</label>
+          <select id="rep-mes" class="form-control" style="width:150px">
+            <option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option>
+            <option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option>
+            <option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option>
+            <option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin:0">
+          <label class="form-label">Año</label>
+          <input type="number" id="rep-anio" class="form-control" style="width:100px" min="2020">
+        </div>
+        <div class="form-group" style="margin:0" id="grupo-sede">
+          <label class="form-label">Sede</label>
+          <select id="rep-sede" class="form-control" style="width:180px">
+            <option value="">📊 General (todas)</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" onclick="generarReportes()">📊 Generar Reporte</button>
+        <button class="btn btn-outline" onclick="exportarPDF()" id="btn-pdf" style="display:none">📄 Exportar PDF</button>
+        <button class="btn btn-outline" onclick="exportarExcel()" id="btn-excel" style="display:none">📥 Exportar Excel</button>
+      </div>
+    </div>
+
+    <!-- Financiero: solo DIRECTOR y SECRETARIA -->
+    <div id="seccion-financiero" style="display:none">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">💰 Reporte Financiero</div>
+          <span id="periodo-label" style="font-size:.85rem;color:var(--texto-medio)"></span>
+        </div>
+        <div class="reporte-financiero-grid" id="stats-financiero"></div>
+      </div>
+    </div>
+
+    <!-- Asistencia -->
+    <div class="card">
+      <div class="card-header"><div class="card-title">📋 Resumen de Asistencia del Mes</div></div>
+      <div id="reporte-asistencia">
+        <div class="empty-state"><div class="icon">📋</div><p>Genera el reporte para ver los datos</p></div>
+      </div>
+    </div>
+
+    <!-- Tabla detalle asistencia -->
+    <div id="seccion-tabla-asistencia" style="display:none">
+      <div class="card">
+        <div class="card-header"><div class="card-title">📋 Detalle de Asistencia por Estudiante</div></div>
+        <div class="tabla-container">
+          <table>
+            <thead><tr><th>Estudiante</th><th>DNI</th><th>Sede</th><th>Presentes</th><th>Ausentes</th><th>Tardanzas</th><th>Justificados</th><th>Total</th></tr></thead>
+            <tbody id="tbody-asistencia"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabla de pagos del mes -->
+    <div id="seccion-tabla-pagos" style="display:none">
+      <div class="card">
+        <div class="card-header"><div class="card-title">📋 Detalle de Pagos del Mes</div></div>
+        <div class="tabla-container">
+          <table id="tabla-pagos-reporte">
+            <thead><tr><th>Estudiante</th><th>DNI</th><th>Cinturón</th><th>Fecha Pago</th><th>Monto</th><th>Estado</th></tr></thead>
+            <tbody id="tbody-pagos"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div class="card-title">🥋 Distribución por Cinturón</div></div>
+      <div id="reporte-cinturones">
+        <div class="empty-state"><div class="icon">🥋</div><p>Genera el reporte para ver los datos</p></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="spinner" class="spinner-overlay"><div class="spinner"></div></div>
+
+<script src="/js/app.js"></script>
+<script>
+const user = requireAuth(['DIRECTOR','INSTRUCTOR','SECRETARIA']);
+
+if (user) {
+  const hoy = new Date();
+  document.getElementById('rep-mes').value = hoy.getMonth() + 1;
+  document.getElementById('rep-anio').value = hoy.getFullYear();
+
+  if (['DIRECTOR','SECRETARIA'].includes(user.rol)) {
+    document.getElementById('seccion-financiero').style.display = 'block';
+    apiFetch('/sedes').then(sedes => {
+      const sel = document.getElementById('rep-sede');
+      sedes.forEach(s => sel.innerHTML += `<option value="${s.id}">${s.nombre}</option>`);
+    });
+  } else {
+    document.getElementById('grupo-sede').style.display = 'none';
+  }
+  generarReportes();
+}
+
+let reporteData = null, pagosData = [], estudiantesData = [], asistenciasData = [];
+
+async function generarReportes() {
+  const mes = parseInt(document.getElementById('rep-mes').value);
+  const anio = parseInt(document.getElementById('rep-anio').value);
+  const sedeId = document.getElementById('rep-sede')?.value || '';
+  const sedeNombre = sedeId ? document.getElementById('rep-sede').options[document.getElementById('rep-sede').selectedIndex].text : 'Todas las sedes';
+
+  try {
+    if (['DIRECTOR','SECRETARIA'].includes(user.rol)) {
+      document.getElementById('periodo-label').textContent = `${nombreMes(mes)} ${anio} — ${sedeNombre}`;
+      const url = sedeId ? `/reportes/financiero?mes=${mes}&anio=${anio}&sedeId=${sedeId}` : `/reportes/financiero?mes=${mes}&anio=${anio}`;
+      const rep = await apiFetch(url);
+      reporteData = rep;
+      document.getElementById('stats-financiero').innerHTML = `
+        <div class="rep-stat"><div class="rep-icon">👥</div><div class="rep-valor">${rep.totalEstudiantes}</div><div class="rep-label">Total Estudiantes</div></div>
+        <div class="rep-stat" style="border-color:var(--verde)"><div class="rep-icon">✅</div><div class="rep-valor">${rep.estudiantesAlDia}</div><div class="rep-label">Al Día</div></div>
+        <div class="rep-stat" style="border-color:var(--rojo)"><div class="rep-icon">⚠️</div><div class="rep-valor">${rep.estudiantesMorosos}</div><div class="rep-label">Morosos</div></div>
+        <div class="rep-stat" style="border-color:var(--naranja)"><div class="rep-icon">💵</div><div class="rep-valor">${formatMoney(rep.totalRecaudado)}</div><div class="rep-label">Mensualidades</div></div>
+        <div class="rep-stat" style="border-color:#2e7d32"><div class="rep-icon">🛍️</div><div class="rep-valor">${formatMoney(rep.totalVentas)}</div><div class="rep-label">Ventas Tienda</div></div>
+        <div class="rep-stat" style="border-color:var(--azul-oscuro)"><div class="rep-icon">📊</div><div class="rep-valor">${formatMoney(rep.totalGeneral)}</div><div class="rep-label">Total General</div></div>`;
+
+      // Tabla de pagos del mes filtrada por sede
+      const pagosUrl = sedeId ? `/pagos/mes/${mes}/anio/${anio}?sedeId=${sedeId}` : `/pagos/mes/${mes}/anio/${anio}`;
+      const estudiantesUrl = sedeId ? `/estudiantes?sedeId=${sedeId}` : `/estudiantes`;
+      [pagosData, estudiantesData] = await Promise.all([apiFetch(pagosUrl), apiFetch(estudiantesUrl)]);
+      const mapaP = {};
+      pagosData.forEach(p => mapaP[p.estudianteId] = p);
+
+      const tbody = document.getElementById('tbody-pagos');
+      tbody.innerHTML = estudiantesData.map(e => {
+        const p = mapaP[e.id];
+        return `<tr>
+          <td><strong>${e.nombres} ${e.apellidos}</strong></td>
+          <td>${e.dni}</td>
+          <td>${e.cinturonNombre || '-'}</td>
+          <td>${p ? p.fechaPago : '-'}</td>
+          <td>${p ? formatMoney(p.monto) : 'S/ 130.00'}</td>
+          <td>${p ? '<span class="badge badge-verde">✅ Pagado</span>' : '<span class="badge badge-rojo">⚠️ Pendiente</span>'}</td>
+        </tr>`;
+      }).join('');
+      document.getElementById('seccion-tabla-pagos').style.display = 'block';
+      document.getElementById('btn-excel').style.display = 'inline-flex';
+      document.getElementById('btn-pdf').style.display = 'inline-flex';
+    }
+
+    const asistenciasUrl = sedeId ? `/asistencias/mes/${mes}/anio/${anio}?sedeId=${sedeId}` : `/asistencias/mes/${mes}/anio/${anio}`;
+    const estudiantesCintUrl = sedeId ? `/estudiantes?sedeId=${sedeId}` : `/estudiantes`;
+    const [asistencias, estudiantesCint] = await Promise.all([
+      apiFetch(asistenciasUrl),
+      apiFetch(estudiantesCintUrl)
+    ]);
+    asistenciasData = asistencias;
+
+    const repAsis = document.getElementById('reporte-asistencia');
+    const totales = { PRESENTE: 0, AUSENTE: 0, TARDANZA: 0, JUSTIFICADO: 0 };
+    asistencias.forEach(a => { if (totales[a.estado] !== undefined) totales[a.estado]++; });
+    const totalAsis = Object.values(totales).reduce((a,b) => a+b, 0);
+    repAsis.innerHTML = totalAsis === 0
+      ? `<div class="empty-state"><div class="icon">📋</div><p>Sin registros de asistencia para ${nombreMes(mes)} ${anio}</p></div>`
+      : `<div class="asis-resumen">
+          <span class="badge badge-verde" style="font-size:.9rem;padding:.4rem .8rem">✅ Presentes: ${totales.PRESENTE}</span>
+          <span class="badge badge-rojo" style="font-size:.9rem;padding:.4rem .8rem">❌ Ausentes: ${totales.AUSENTE}</span>
+          <span class="badge badge-naranja" style="font-size:.9rem;padding:.4rem .8rem">⏰ Tardanzas: ${totales.TARDANZA}</span>
+          <span class="badge badge-azul" style="font-size:.9rem;padding:.4rem .8rem">📝 Justificados: ${totales.JUSTIFICADO}</span>
+        </div>
+        <p style="color:var(--texto-medio);font-size:.82rem">Total registros del mes: ${totalAsis}</p>`;
+
+    // Tabla detalle por estudiante
+    const mapaAsis = {};
+    asistencias.forEach(a => {
+      const key = a.estudianteId;
+      if (!mapaAsis[key]) mapaAsis[key] = { PRESENTE:0, AUSENTE:0, TARDANZA:0, JUSTIFICADO:0, nombre: a.estudianteNombres+' '+a.estudianteApellidos };
+      if (mapaAsis[key][a.estado] !== undefined) mapaAsis[key][a.estado]++;
+    });
+    const tbodyAsis = document.getElementById('tbody-asistencia');
+    const estudiantesConAsis = estudiantesCint.filter(e => mapaAsis[e.id]);
+    if (estudiantesConAsis.length) {
+      tbodyAsis.innerHTML = estudiantesConAsis.map(e => {
+        const a = mapaAsis[e.id] || { PRESENTE:0, AUSENTE:0, TARDANZA:0, JUSTIFICADO:0 };
+        const total = a.PRESENTE + a.AUSENTE + a.TARDANZA + a.JUSTIFICADO;
+        return `<tr>
+          <td><strong>${e.nombres} ${e.apellidos}</strong></td>
+          <td>${e.dni}</td>
+          <td>${e.sedeNombre || '-'}</td>
+          <td><span class="badge badge-verde">${a.PRESENTE}</span></td>
+          <td><span class="badge badge-rojo">${a.AUSENTE}</span></td>
+          <td><span class="badge badge-naranja">${a.TARDANZA}</span></td>
+          <td><span class="badge badge-azul">${a.JUSTIFICADO}</span></td>
+          <td><strong>${total}</strong></td>
+        </tr>`;
+      }).join('');
+      document.getElementById('seccion-tabla-asistencia').style.display = 'block';
+      document.getElementById('btn-excel').style.display = 'inline-flex';
+      document.getElementById('btn-pdf').style.display = 'inline-flex';
+    }
+
+    const contCinturon = {};
+    estudiantesCint.forEach(e => {
+      const key = e.cinturonNombre || 'Sin cinturón';
+      const color = e.cinturonColor || '#e0e0e0';
+      contCinturon[key] = contCinturon[key] || { count: 0, color };
+      contCinturon[key].count++;
+    });
+    const maxCount = Math.max(...Object.values(contCinturon).map(v => v.count), 1);
+    document.getElementById('reporte-cinturones').innerHTML = Object.entries(contCinturon).length === 0
+      ? '<div class="empty-state"><div class="icon">🥋</div><p>Sin estudiantes</p></div>'
+      : Object.entries(contCinturon).sort((a,b) => b[1].count - a[1].count).map(([nombre, {count, color}]) => `
+        <div class="cint-bar-container">
+          <div class="cint-bar-label">
+            <span><span class="cinturon-badge" style="background:${color};color:${colorCinturon(color)};border-color:${color}">${nombre}</span></span>
+            <strong>${count} est.</strong>
+          </div>
+          <div class="cint-bar-track">
+            <div class="cint-bar-fill" style="width:${Math.round(count/maxCount*100)}%;background:${color}"></div>
+          </div>
+        </div>`).join('');
+
+  } catch(e) { toast(e.message || 'Error al generar reporte', 'error'); }
+}
+
+function exportarPDF() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  const mes = parseInt(document.getElementById('rep-mes').value);
+  const anio = parseInt(document.getElementById('rep-anio').value);
+  const sedeNombre = document.getElementById('rep-sede')?.value
+    ? document.getElementById('rep-sede').options[document.getElementById('rep-sede').selectedIndex].text
+    : 'Todas las sedes';
+  const titulo = `Reporte Dojo - ${nombreMes(mes)} ${anio}`;
+
+  // Cabecera
+  doc.setFontSize(16); doc.setFont('helvetica','bold');
+  doc.text('\u26E9\uFE0F DOJO SYSTEM', 14, 16);
+  doc.setFontSize(12); doc.setFont('helvetica','normal');
+  doc.text(titulo, 14, 24);
+  doc.text(`Sede: ${sedeNombre}`, 14, 31);
+  doc.setDrawColor(200); doc.line(14, 34, 196, 34);
+
+  let y = 40;
+
+  // Resumen financiero
+  if (reporteData) {
+    doc.setFontSize(11); doc.setFont('helvetica','bold');
+    doc.text('Resumen Financiero', 14, y); y += 6;
+    doc.autoTable({
+      startY: y,
+      head: [['Indicador', 'Valor']],
+      body: [
+        ['Total Estudiantes', reporteData.totalEstudiantes],
+        ['Estudiantes al D\u00EDa', reporteData.estudiantesAlDia],
+        ['Estudiantes Morosos', reporteData.estudiantesMorosos],
+        ['Total Mensualidades', `S/ ${parseFloat(reporteData.totalRecaudado).toFixed(2)}`],
+        ['Total Ventas Tienda', `S/ ${parseFloat(reporteData.totalVentas).toFixed(2)}`],
+        ['Total General', `S/ ${parseFloat(reporteData.totalGeneral).toFixed(2)}`],
+      ],
+      styles: { fontSize: 9 },
+      headStyles: { fillColor: [30, 80, 150] },
+      columnStyles: { 1: { halign: 'right' } },
+      margin: { left: 14, right: 14 }
+    });
+    y = doc.lastAutoTable.finalY + 10;
+  }
+
+  // Detalle pagos
+  if (estudiantesData.length) {
+    const mapaP = {};
+    pagosData.forEach(p => mapaP[p.estudianteId] = p);
+    doc.setFontSize(11); doc.setFont('helvetica','bold');
+    doc.text('Detalle de Pagos del Mes', 14, y); y += 4;
+    doc.autoTable({
+      startY: y,
+      head: [['Estudiante', 'DNI', 'Cintur\u00F3n', 'Fecha Pago', 'Monto', 'Estado']],
+      body: estudiantesData.map(e => {
+        const p = mapaP[e.id];
+        return [
+          `${e.nombres} ${e.apellidos}`,
+          e.dni,
+          e.cinturonNombre || '-',
+          p ? p.fechaPago : '-',
+          p ? `S/ ${parseFloat(p.monto).toFixed(2)}` : 'S/ 130.00',
+          p ? 'Pagado' : 'Pendiente'
+        ];
+      }),
+      styles: { fontSize: 8 },
+      headStyles: { fillColor: [30, 80, 150] },
+      columnStyles: { 5: { halign: 'center' } },
+      margin: { left: 14, right: 14 }
+    });
+  }
+
+  // Detalle asistencia
+  if (asistenciasData.length) {
+    const mapaA = {};
+    asistenciasData.forEach(a => {
+      if (!mapaA[a.estudianteId]) mapaA[a.estudianteId] = { nombre: a.estudianteNombres+' '+a.estudianteApellidos, PRESENTE:0, AUSENTE:0, TARDANZA:0, JUSTIFICADO:0 };
+      if (mapaA[a.estudianteId][a.estado] !== undefined) mapaA[a.estudianteId][a.estado]++;
+    });
+    doc.addPage();
+    doc.setFontSize(16); doc.setFont('helvetica','bold');
+    doc.text('DOJO SYSTEM', 14, 16);
+    doc.setFontSize(12); doc.setFont('helvetica','normal');
+    doc.text(`Reporte Asistencia - ${nombreMes(mes)} ${anio}`, 14, 24);
+    doc.text(`Sede: ${sedeNombre}`, 14, 31);
+    doc.setDrawColor(200); doc.line(14, 34, 196, 34);
+    doc.setFontSize(11); doc.setFont('helvetica','bold');
+    doc.text('Detalle de Asistencia por Estudiante', 14, 42);
+    doc.autoTable({
+      startY: 46,
+      head: [['Estudiante', 'Presentes', 'Ausentes', 'Tardanzas', 'Justificados', 'Total']],
+      body: Object.values(mapaA).map(a => [
+        a.nombre, a.PRESENTE, a.AUSENTE, a.TARDANZA, a.JUSTIFICADO,
+        a.PRESENTE + a.AUSENTE + a.TARDANZA + a.JUSTIFICADO
+      ]),
+      styles: { fontSize: 8 },
+      headStyles: { fillColor: [30, 80, 150] },
+      columnStyles: { 1:{halign:'center'}, 2:{halign:'center'}, 3:{halign:'center'}, 4:{halign:'center'}, 5:{halign:'center'} },
+      margin: { left: 14, right: 14 }
+    });
+  }
+
+  // Pie de pagina
+  const total = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= total; i++) {
+    doc.setPage(i);
+    doc.setFontSize(8); doc.setFont('helvetica','normal');
+    doc.setTextColor(150);
+    doc.text(`Generado el ${new Date().toLocaleDateString()} - P\u00E1g ${i}/${total}`, 14, doc.internal.pageSize.height - 8);
+    doc.setTextColor(0);
+  }
+
+  doc.save(`Reporte_Dojo_${nombreMes(mes)}_${anio}.pdf`);
+  toast('PDF descargado', 'success');
+}
+
+function exportarExcel() {
+  const mes = parseInt(document.getElementById('rep-mes').value);
+  const anio = parseInt(document.getElementById('rep-anio').value);
+  const wb = XLSX.utils.book_new();
+
+  // Hoja 1: Resumen financiero
+  if (reporteData) {
+    const resumen = [
+      ['REPORTE FINANCIERO - ' + nombreMes(mes).toUpperCase() + ' ' + anio],
+      [],
+      ['Indicador', 'Valor'],
+      ['Total Estudiantes', reporteData.totalEstudiantes],
+      ['Estudiantes al Día', reporteData.estudiantesAlDia],
+      ['Estudiantes Morosos', reporteData.estudiantesMorosos],
+      ['Total Mensualidades', parseFloat(reporteData.totalRecaudado)],
+      ['Total Ventas Tienda', parseFloat(reporteData.totalVentas)],
+      ['Total General', parseFloat(reporteData.totalGeneral)]
+    ];
+    const ws1 = XLSX.utils.aoa_to_sheet(resumen);
+    ws1['!cols'] = [{wch:30},{wch:20}];
+    ws1['A1'].s = { font: { bold: true, sz: 14 } };
+    XLSX.utils.book_append_sheet(wb, ws1, 'Resumen Financiero');
+  }
+
+  // Hoja 2: Detalle de pagos
+  if (estudiantesData.length) {
+    const mapaP = {};
+    pagosData.forEach(p => mapaP[p.estudianteId] = p);
+    const filas = [['Estudiante','DNI','Cinturón','Fecha Pago','Monto (S/)','Estado']];
+    estudiantesData.forEach(e => {
+      const p = mapaP[e.id];
+      filas.push([
+        e.nombres + ' ' + e.apellidos,
+        e.dni,
+        e.cinturonNombre || '-',
+        p ? p.fechaPago : 'Sin pago',
+        p ? parseFloat(p.monto) : 130,
+        p ? 'Pagado' : 'Pendiente'
+      ]);
+    });
+    const ws2 = XLSX.utils.aoa_to_sheet(filas);
+    ws2['!cols'] = [{wch:30},{wch:12},{wch:15},{wch:15},{wch:12},{wch:12}];
+    XLSX.utils.book_append_sheet(wb, ws2, 'Pagos del Mes');
+  }
+
+  // Hoja 3: Detalle de asistencia
+  if (asistenciasData.length) {
+    const mapaA = {};
+    asistenciasData.forEach(a => {
+      if (!mapaA[a.estudianteId]) mapaA[a.estudianteId] = { nombre: a.estudianteNombres+' '+a.estudianteApellidos, PRESENTE:0, AUSENTE:0, TARDANZA:0, JUSTIFICADO:0 };
+      if (mapaA[a.estudianteId][a.estado] !== undefined) mapaA[a.estudianteId][a.estado]++;
+    });
+    const filasAsis = [['Estudiante','Presentes','Ausentes','Tardanzas','Justificados','Total']];
+    Object.values(mapaA).forEach(a => filasAsis.push([
+      a.nombre, a.PRESENTE, a.AUSENTE, a.TARDANZA, a.JUSTIFICADO,
+      a.PRESENTE + a.AUSENTE + a.TARDANZA + a.JUSTIFICADO
+    ]));
+    const ws3 = XLSX.utils.aoa_to_sheet(filasAsis);
+    ws3['!cols'] = [{wch:30},{wch:12},{wch:12},{wch:12},{wch:14},{wch:10}];
+    XLSX.utils.book_append_sheet(wb, ws3, 'Asistencia del Mes');
+  }
+
+  XLSX.writeFile(wb, `Reporte_Dojo_${nombreMes(mes)}_${anio}.xlsx`);
+  toast('Excel descargado', 'success');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tienda - Dojo System</title>
+<link rel="stylesheet" href="/css/estilos.css">
+<style>
+.tienda-wrapper { display:grid; grid-template-columns:1fr 300px; gap:1.5rem; }
+@media(max-width:900px) { .tienda-wrapper { grid-template-columns:1fr; } }
+.producto-card { position:relative; }
+.producto-badge-stock {
+  position:absolute; top:.6rem; right:.6rem;
+  background: rgba(0,0,0,.55); color:#fff;
+  font-size:.7rem; padding:.2rem .5rem; border-radius:12px;
+}
+.carrito-panel { position:sticky; top:80px; }
+.empty-carrito { text-align:center; padding:2rem 1rem; color:var(--texto-medio); }
+</style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div style="display:flex;align-items:center;gap:.75rem">
+    <button class="hamburger" id="hamburger">☰</button>
+    <a href="/dashboard.html" class="navbar-brand">⛩️ DOJO <span>SYSTEM</span></a>
+  </div>
+  <div class="nav-user">
+    <img id="nav-foto" src="/img/avatar-default.png" alt="foto">
+    <div><div style="font-size:.85rem;font-weight:600" id="nav-nombre"></div><div style="font-size:.72rem;opacity:.7" id="nav-rol"></div></div>
+    <button class="btn-logout" id="btn-logout">Salir</button>
+  </div>
+</nav>
+
+<div class="layout">
+    <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-label">Principal</div>
+    <a href="/dashboard.html" class="sidebar-link active" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">📊</span> Dashboard</a>
+    <a href="/horarios.html" class="sidebar-link" data-roles="ESTUDIANTE"><span class="icon">📅</span> Mis Horarios</a>
+    <a href="/estudiantes.html" class="sidebar-link" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">🥋</span> Estudiantes</a>
+    <a href="/asistencia.html" class="sidebar-link" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">📋</span> Asistencia</a>
+    <a href="/tienda.html" class="sidebar-link"><span class="icon">🛍️</span> Tienda</a>
+
+    <div class="sidebar-label" data-roles="DIRECTOR,SECRETARIA">Gestión</div>
+    <a href="/pagos.html" class="sidebar-link" data-roles="DIRECTOR,SECRETARIA"><span class="icon">💰</span> Pagos</a>
+    <a href="/usuarios.html" class="sidebar-link" data-roles="DIRECTOR"><span class="icon">👥</span> Usuarios</a>
+    <a href="/sedes.html" class="sidebar-link" data-roles="DIRECTOR"><span class="icon">📍</span> Sedes</a>
+
+    <div class="sidebar-label" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA">Reportes</div>
+    <a href="/reportes.html" class="sidebar-link" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">📈</span> Reportes</a>
+
+    <div class="sidebar-label">Mi Cuenta</div>
+    <a href="/perfil.html" class="sidebar-link"><span class="icon">👤</span> Mi Perfil</a>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-title">🛍️ Tienda Dojo</div>
+
+    <div class="tienda-wrapper" id="tienda-wrapper">
+      <!-- Catálogo -->
+      <div>
+        <div class="card">
+          <div class="card-header">
+            <div style="display:flex;gap:.75rem;flex-wrap:wrap">
+              <input type="text" id="buscar-producto" class="form-control" placeholder="🔍 Buscar producto..." style="max-width:220px">
+              <select id="filtro-categoria" class="form-control" style="max-width:200px">
+                <option value="">Todas las categorías</option>
+                <option value="ROPA_ENTRENAMIENTO">👕 Ropa de Entrenamiento</option>
+                <option value="PROTECCIONES">🛡️ Protecciones</option>
+                <option value="ARMAS">⚔️ Armas / Equipos</option>
+                <option value="ACCESORIOS">🎽 Accesorios</option>
+                <option value="BEBIDAS">🥤 Bebidas</option>
+                <option value="SUPLEMENTOS">💊 Suplementos</option>
+                <option value="OTRO">📦 Otros</option>
+              </select>
+            </div>
+            <button class="btn btn-primary" id="btn-nuevo-producto" onclick="abrirModalProducto()" style="display:none">
+              ➕ Nuevo Producto
+            </button>
+          </div>
+          <div class="tienda-grid" id="grid-productos"></div>
+        </div>
+      </div>
+
+      <!-- Carrito (solo DIRECTOR y SECRETARIA) -->
+      <div id="panel-carrito" style="display:none">
+        <div class="carrito-panel card">
+          <div style="font-size:1.1rem;font-weight:700;color:var(--azul-oscuro);margin-bottom:1rem">🛒 Carrito de Venta</div>
+          <div id="carrito-items"><div class="empty-carrito"><span style="font-size:2rem">🛒</span><br>Carrito vacío</div></div>
+          <div id="carrito-total" style="font-size:1.1rem;font-weight:700;color:var(--azul-oscuro);text-align:right;margin-top:.75rem;display:none">
+            Total: <span id="total-monto" style="color:var(--azul-medio)">S/ 0.00</span>
+          </div>
+          <button class="btn btn-success" id="btn-vender" style="width:100%;justify-content:center;margin-top:1rem;display:none" onclick="procesarVenta()">
+            ✅ Procesar Venta
+          </button>
+          <button class="btn btn-outline" style="width:100%;justify-content:center;margin-top:.5rem" onclick="limpiarCarrito()">
+            🗑️ Limpiar
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- AUDITORIA DE VENTAS -->
+<div class="layout" style="padding-top:0">
+  <div style="width:100%;padding:0 1.5rem 2rem">
+    <div class="card" id="card-auditoria">
+      <div class="card-header">
+        <div class="card-title">📋 Auditoría de Ventas</div>
+      </div>
+      <div class="tabla-container">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Fecha</th><th>Vendedor</th><th>Cliente</th><th>Sede</th><th>Total</th></tr>
+          </thead>
+          <tbody id="tabla-auditoria"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL PRODUCTO -->
+<div class="modal-overlay" id="modal-producto">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-prod-titulo">Nuevo Producto</span>
+      <button class="modal-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="prod-id">
+      <div class="foto-upload-area" id="prod-foto-area" style="margin-bottom:1rem">
+        <img id="prod-foto-preview" src="/img/placeholder-producto.png" style="width:80px;height:80px;object-fit:cover;margin:0 auto .5rem;display:block;border-radius:8px">
+        <p style="font-size:.78rem;color:var(--texto-medio)">Click para subir imagen</p>
+        <input type="file" id="prod-foto-input" accept="image/*">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Nombre *</label>
+        <input type="text" id="prod-nombre" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Descripción</label>
+        <input type="text" id="prod-descripcion" class="form-control">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Precio (S/) *</label>
+          <input type="number" id="prod-precio" class="form-control" step="0.01" min="0">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Stock *</label>
+          <input type="number" id="prod-stock" class="form-control" min="0">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Categoría *</label>
+        <select id="prod-categoria" class="form-control">
+          <option value="ROPA_ENTRENAMIENTO">👕 Ropa de Entrenamiento</option>
+          <option value="PROTECCIONES">🛡️ Protecciones</option>
+          <option value="ARMAS">⚔️ Armas / Equipos</option>
+          <option value="ACCESORIOS">🎽 Accesorios</option>
+          <option value="BEBIDAS">🥤 Bebidas</option>
+          <option value="SUPLEMENTOS">💊 Suplementos</option>
+          <option value="OTRO">📦 Otros</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="cerrarModal('modal-producto')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarProducto()">💾 Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div id="spinner" class="spinner-overlay"><div class="spinner"></div></div>
+
+<script src="/js/app.js"></script>
+<script>
+const user = requireAuth();
+let productos = [], carrito = {};
+
+const puedeGestionar = user && ['DIRECTOR','SECRETARIA'].includes(user.rol);
+const puedeVender = user && ['DIRECTOR','SECRETARIA','INSTRUCTOR'].includes(user.rol);
+
+if (user) {
+  initFotoUpload('prod-foto-area', 'prod-foto-input', 'prod-foto-preview');
+  if (puedeGestionar) document.getElementById('btn-nuevo-producto').style.display = 'inline-flex';
+  if (puedeVender) document.getElementById('panel-carrito').style.display = 'block';
+  cargarProductos();
+  cargarAuditoria();
+}
+
+async function cargarProductos() {
+  const cat = document.getElementById('filtro-categoria').value;
+  productos = await apiFetch(cat ? `/productos?categoria=${cat}` : '/productos');
+  renderProductos(productos);
+}
+
+document.getElementById('filtro-categoria').addEventListener('change', cargarProductos);
+document.getElementById('buscar-producto').addEventListener('input', function() {
+  const q = this.value.toLowerCase();
+  renderProductos(productos.filter(p => p.nombre.toLowerCase().includes(q) || (p.descripcion||'').toLowerCase().includes(q)));
+});
+
+function renderProductos(lista) {
+  const grid = document.getElementById('grid-productos');
+  if (!lista.length) { grid.innerHTML = '<div class="empty-state"><div class="icon">📦</div><p>No hay productos</p></div>'; return; }
+  grid.innerHTML = lista.map(p => `
+    <div class="producto-card">
+      <img class="producto-img" src="${p.imagen || '/img/placeholder-producto.png'}" alt="${p.nombre}">
+      <span class="producto-badge-stock">Stock: ${p.stock}</span>
+      <div class="producto-info">
+        <div class="producto-nombre">${p.nombre}</div>
+        <div class="producto-precio">${formatMoney(p.precio)}</div>
+        <div class="producto-stock">${categoriaLabel(p.categoria)}</div>
+      </div>
+      <div class="producto-acciones">
+        ${puedeVender ? `<button class="btn btn-primary btn-sm" onclick="agregarCarrito(${p.id})" ${p.stock < 1 ? 'disabled' : ''}>🛒 Agregar</button>` : ''}
+        ${puedeGestionar ? `
+          <button class="btn btn-outline btn-sm btn-icon" onclick="editarProducto(${p.id})" title="Editar">✏️</button>
+          <button class="btn btn-danger btn-sm btn-icon" onclick="eliminarProducto(${p.id})" title="Eliminar">🗑️</button>` : ''}
+      </div>
+    </div>`).join('');
+}
+
+const CATS = { ROPA_ENTRENAMIENTO:'👕 Ropa', PROTECCIONES:'🛡️ Protección', ARMAS:'⚔️ Armas', ACCESORIOS:'🎽 Accesorios', BEBIDAS:'🥤 Bebidas', SUPLEMENTOS:'💊 Suplementos', OTRO:'📦 Otros' };
+function categoriaLabel(c) { return CATS[c] || c; }
+
+function agregarCarrito(id) {
+  if (!puedeVender) return;
+  const p = productos.find(x => x.id === id);
+  if (!p) return;
+  carrito[id] ? carrito[id].cantidad++ : (carrito[id] = { producto: p, cantidad: 1 });
+  renderCarrito();
+}
+
+function renderCarrito() {
+  const items = Object.values(carrito);
+  const el = document.getElementById('carrito-items');
+  if (!items.length) {
+    el.innerHTML = '<div class="empty-carrito"><span style="font-size:2rem">🛒</span><br>Carrito vacío</div>';
+    document.getElementById('carrito-total').style.display = 'none';
+    document.getElementById('btn-vender').style.display = 'none';
+    return;
+  }
+  const total = items.reduce((s, i) => s + parseFloat(i.producto.precio) * i.cantidad, 0);
+  el.innerHTML = items.map(i => `
+    <div class="carrito-item">
+      <div><strong>${i.producto.nombre}</strong><br><small>${formatMoney(i.producto.precio)} × ${i.cantidad}</small></div>
+      <div style="display:flex;align-items:center;gap:.4rem">
+        <span style="font-weight:700">${formatMoney(parseFloat(i.producto.precio)*i.cantidad)}</span>
+        <button onclick="quitarCarrito(${i.producto.id})" style="background:none;border:none;color:var(--rojo);cursor:pointer;font-size:1.1rem;line-height:1">✕</button>
+      </div>
+    </div>`).join('');
+  document.getElementById('total-monto').textContent = formatMoney(total);
+  document.getElementById('carrito-total').style.display = 'block';
+  document.getElementById('btn-vender').style.display = 'flex';
+}
+
+function quitarCarrito(id) { delete carrito[id]; renderCarrito(); }
+function limpiarCarrito() { carrito = {}; renderCarrito(); }
+
+async function procesarVenta() {
+  const items = Object.values(carrito);
+  if (!items.length) return;
+  try {
+    await apiFetch('/ventas', { method: 'POST', body: JSON.stringify({
+      detalles: items.map(i => ({ productoId: i.producto.id, cantidad: i.cantidad }))
+    })});
+    toast('Venta procesada exitosamente', 'success');
+    limpiarCarrito();
+    cargarProductos();
+    cargarAuditoria();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function cargarAuditoria() {
+  try {
+    const ventas = await apiFetch('/ventas');
+    const el = document.getElementById('tabla-auditoria');
+    if (!ventas.length) { el.innerHTML = '<tr><td colspan="6"><div class="empty-state"><div class="icon">📋</div><p>Sin ventas registradas</p></div></td></tr>'; return; }
+    el.innerHTML = ventas.slice().reverse().map(v => `
+      <tr>
+        <td>${v.id}</td>
+        <td>${v.creadoEn ? v.creadoEn.replace('T',' ').substring(0,16) : '-'}</td>
+        <td><strong>${v.vendedorNombre}</strong></td>
+        <td>${v.clienteNombre || '<span style="color:var(--texto-medio)">Sin cliente</span>'}</td>
+        <td>${v.sedeNombre || '-'}</td>
+        <td><strong style="color:var(--azul-medio)">${formatMoney(v.total)}</strong></td>
+      </tr>`).join('');
+  } catch(e) { console.error(e); }
+}
+
+function abrirModalProducto() {
+  document.getElementById('modal-prod-titulo').textContent = 'Nuevo Producto';
+  document.getElementById('prod-id').value = '';
+  ['prod-nombre','prod-descripcion','prod-precio','prod-stock'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('prod-categoria').value = 'ROPA_ENTRENAMIENTO';
+  document.getElementById('prod-foto-preview').src = '/img/placeholder-producto.png';
+  abrirModal('modal-producto');
+}
+
+function editarProducto(id) {
+  const p = productos.find(x => x.id === id);
+  if (!p) return;
+  document.getElementById('modal-prod-titulo').textContent = 'Editar Producto';
+  document.getElementById('prod-id').value = p.id;
+  document.getElementById('prod-nombre').value = p.nombre;
+  document.getElementById('prod-descripcion').value = p.descripcion || '';
+  document.getElementById('prod-precio').value = p.precio;
+  document.getElementById('prod-stock').value = p.stock;
+  document.getElementById('prod-categoria').value = p.categoria;
+  document.getElementById('prod-foto-preview').src = p.imagen || '/img/placeholder-producto.png';
+  abrirModal('modal-producto');
+}
+
+async function guardarProducto() {
+  const id = document.getElementById('prod-id').value;
+  const datos = {
+    nombre: document.getElementById('prod-nombre').value,
+    descripcion: document.getElementById('prod-descripcion').value,
+    precio: parseFloat(document.getElementById('prod-precio').value),
+    stock: parseInt(document.getElementById('prod-stock').value),
+    categoria: document.getElementById('prod-categoria').value
+  };
+  const fd = buildFormData(datos, document.getElementById('prod-foto-input'), 'imagen');
+  try {
+    if (id) await apiFetch(`/productos/${id}`, { method: 'PUT', body: fd });
+    else await apiFetch('/productos', { method: 'POST', body: fd });
+    toast('Producto guardado', 'success');
+    cerrarModal('modal-producto');
+    cargarProductos();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function eliminarProducto(id) {
+  if (!confirm('¿Desactivar este producto?')) return;
+  try {
+    await apiFetch(`/productos/${id}`, { method: 'DELETE' });
+    toast('Producto desactivado', 'success');
+    cargarProductos();
+  } catch(e) { toast(e.message, 'error'); }
+}
+</script>
+</body>
+</html>

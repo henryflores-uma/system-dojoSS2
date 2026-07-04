@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Asistencia - Dojo System</title>
+<link rel="stylesheet" href="/css/estilos.css">
+</head>
+<body>
+
+<nav class="navbar">
+  <div style="display:flex;align-items:center;gap:.75rem">
+    <button class="hamburger" id="hamburger">☰</button>
+    <a href="/dashboard.html" class="navbar-brand">⛩️ DOJO <span>SYSTEM</span></a>
+  </div>
+  <div class="nav-user">
+    <img id="nav-foto" src="/img/avatar-default.png" alt="foto">
+    <div><div style="font-size:.85rem;font-weight:600" id="nav-nombre"></div><div style="font-size:.72rem;opacity:.7" id="nav-rol"></div></div>
+    <button class="btn-logout" id="btn-logout">Salir</button>
+  </div>
+</nav>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-label">Principal</div>
+    <a href="/dashboard.html" class="sidebar-link"><span class="icon">📊</span> Dashboard</a>
+    <a href="/estudiantes.html" class="sidebar-link"><span class="icon">🥋</span> Estudiantes</a>
+    <a href="/asistencia.html" class="sidebar-link active"><span class="icon">📋</span> Asistencia</a>
+    <a href="/tienda.html" class="sidebar-link"><span class="icon">🛍️</span> Tienda</a>
+    <a href="/pagos.html" class="sidebar-link" data-roles="DIRECTOR,SECRETARIA"><span class="icon">💰</span> Pagos</a>
+    <a href="/usuarios.html" class="sidebar-link" data-roles="DIRECTOR"><span class="icon">👥</span> Usuarios</a>
+    <a href="/reportes.html" class="sidebar-link" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">📈</span> Reportes</a>
+    <div class="sidebar-label">Mi Cuenta</div>
+    <a href="/perfil.html" class="sidebar-link"><span class="icon">👤</span> Mi Perfil</a>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-title">📋 Control de Asistencia</div>
+
+    <div class="card">
+      <div class="card-header">
+        <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap">
+          <div class="form-group" style="margin:0">
+            <input type="date" id="fecha-asistencia" class="form-control">
+          </div>
+          <button class="btn btn-primary" onclick="cargarAsistencia()">📋 Cargar Lista</button>
+        </div>
+        <button class="btn btn-success" onclick="guardarTodo()" id="btn-guardar" style="display:none">
+          💾 Guardar Todo
+        </button>
+      </div>
+
+      <div id="resumen-asistencia" style="display:flex;gap:.75rem;margin-bottom:1rem;flex-wrap:wrap"></div>
+      <div id="lista-asistencia"></div>
+    </div>
+  </main>
+</div>
+
+<div id="spinner" class="spinner-overlay"><div class="spinner"></div></div>
+
+<script src="/js/app.js"></script>
+<script>
+const user = requireAuth(['DIRECTOR','INSTRUCTOR','SECRETARIA']);
+let estudiantes = [], asistenciasHoy = [], pendientes = {};
+
+if (user) {
+  const hoy = new Date().toISOString().split('T')[0];
+  document.getElementById('fecha-asistencia').value = hoy;
+  cargarAsistencia();
+}
+
+async function cargarAsistencia() {
+  const fecha = document.getElementById('fecha-asistencia').value;
+  if (!fecha) return;
+  pendientes = {};
+
+  [estudiantes, asistenciasHoy] = await Promise.all([
+    apiFetch('/estudiantes'),
+    apiFetch(`/asistencias/fecha/${fecha}`)
+  ]);
+
+  renderLista(fecha);
+}
+
+function renderLista(fecha) {
+  const lista = document.getElementById('lista-asistencia');
+  const estados = ['PRESENTE','AUSENTE','TARDANZA','JUSTIFICADO'];
+
+  if (!estudiantes.length) {
+    lista.innerHTML = '<div class="empty-state"><div class="icon">🥋</div><p>No hay estudiantes activos</p></div>';
+    return;
+  }
+
+  document.getElementById('btn-guardar').style.display = 'inline-flex';
+
+  // Mapa de asistencias existentes
+  const mapa = {};
+  asistenciasHoy.forEach(a => { mapa[a.estudianteId] = a; });
+
+  actualizarResumen(mapa);
+
+  lista.innerHTML = estudiantes.map(e => {
+    const existente = mapa[e.id];
+    const estadoActual = pendientes[e.id] || existente?.estado || null;
+    return `
+    <div class="card" style="margin-bottom:.75rem;padding:1rem">
+      <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap">
+        <img class="avatar" src="${e.foto || '/img/avatar-default.png'}" alt="foto">
+        <div style="flex:1;min-width:160px">
+          <strong>${e.nombres} ${e.apellidos}</strong>
+          <div style="font-size:.8rem;color:var(--texto-medio)">${e.cinturonNombre || 'Sin cinturón'}</div>
+        </div>
+        <div class="asistencia-estado" id="estados-${e.id}">
+          ${estados.map(st => `
+            <button class="btn-estado ${st} ${estadoActual === st ? 'selected' : ''}"
+              onclick="seleccionarEstado(${e.id}, '${st}', this, ${existente?.id || 'null'})">
+              ${st}
+            </button>`).join('')}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function seleccionarEstado(estudianteId, estado, btn, asistenciaId) {
+  document.querySelectorAll(`#estados-${estudianteId} .btn-estado`).forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  pendientes[estudianteId] = { estado, asistenciaId };
+  actualizarResumenDinamico();
+}
+
+function actualizarResumenDinamico() {
+  const conteo = { PRESENTE: 0, AUSENTE: 0, TARDANZA: 0, JUSTIFICADO: 0 };
+  Object.values(pendientes).forEach(p => { if (p.estado) conteo[p.estado]++; });
+  const colores = { PRESENTE: 'verde', AUSENTE: 'rojo', TARDANZA: 'naranja', JUSTIFICADO: 'azul' };
+  document.getElementById('resumen-asistencia').innerHTML =
+    Object.entries(conteo).map(([e, n]) => `<span class="badge badge-${colores[e]}">${e}: ${n}</span>`).join('');
+}
+
+function actualizarResumen(mapa) {
+  const conteo = { PRESENTE: 0, AUSENTE: 0, TARDANZA: 0, JUSTIFICADO: 0 };
+  Object.values(mapa).forEach(a => { if (conteo[a.estado] !== undefined) conteo[a.estado]++; });
+  const colores = { PRESENTE: 'verde', AUSENTE: 'rojo', TARDANZA: 'naranja', JUSTIFICADO: 'azul' };
+  document.getElementById('resumen-asistencia').innerHTML =
+    Object.entries(conteo).map(([e, n]) => `<span class="badge badge-${colores[e]}">${e}: ${n}</span>`).join('');
+}
+
+async function guardarTodo() {
+  const fecha = document.getElementById('fecha-asistencia').value;
+  const entradas = Object.entries(pendientes);
+  if (!entradas.length) { toast('Selecciona estados primero', 'error'); return; }
+
+  let ok = 0, err = 0;
+  for (const [estudianteId, { estado, asistenciaId }] of entradas) {
+    try {
+      if (asistenciaId) {
+        await apiFetch(`/asistencias/${asistenciaId}`, { method: 'PUT', body: JSON.stringify({ estado }) });
+      } else {
+        await apiFetch('/asistencias', { method: 'POST', body: JSON.stringify({ estudianteId: parseInt(estudianteId), fecha, estado }) });
+      }
+      ok++;
+    } catch { err++; }
+  }
+  toast(`Guardado: ${ok} registros${err ? `, ${err} errores` : ''}`, err ? 'error' : 'success');
+  pendientes = {};
+  cargarAsistencia();
+}
+</script>
+</body>
+</html>

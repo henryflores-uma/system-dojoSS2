@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pagos - Dojo System</title>
+<link rel="stylesheet" href="/css/estilos.css">
+</head>
+<body>
+
+<nav class="navbar">
+  <div style="display:flex;align-items:center;gap:.75rem">
+    <button class="hamburger" id="hamburger">☰</button>
+    <a href="/dashboard.html" class="navbar-brand">⛩️ DOJO <span>SYSTEM</span></a>
+  </div>
+  <div class="nav-user">
+    <img id="nav-foto" src="/img/avatar-default.png" alt="foto">
+    <div><div style="font-size:.85rem;font-weight:600" id="nav-nombre"></div><div style="font-size:.72rem;opacity:.7" id="nav-rol"></div></div>
+    <button class="btn-logout" id="btn-logout">Salir</button>
+  </div>
+</nav>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <a href="/dashboard.html" class="sidebar-link"><span class="icon">📊</span> Dashboard</a>
+    <a href="/estudiantes.html" class="sidebar-link"><span class="icon">🥋</span> Estudiantes</a>
+    <a href="/asistencia.html" class="sidebar-link"><span class="icon">📋</span> Asistencia</a>
+    <a href="/tienda.html" class="sidebar-link"><span class="icon">🛍️</span> Tienda</a>
+    <a href="/pagos.html" class="sidebar-link active"><span class="icon">💰</span> Pagos</a>
+    <a href="/usuarios.html" class="sidebar-link" data-roles="DIRECTOR"><span class="icon">👥</span> Usuarios</a>
+    <a href="/sedes.html" class="sidebar-link" data-roles="DIRECTOR"><span class="icon">📍</span> Sedes</a>
+    <a href="/reportes.html" class="sidebar-link" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">📈</span> Reportes</a>
+    <a href="/perfil.html" class="sidebar-link"><span class="icon">👤</span> Mi Perfil</a>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-title">💰 Control de Pagos</div>
+
+    <!-- Filtros -->
+    <div class="card">
+      <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-end">
+        <div class="form-group" style="margin:0">
+          <label class="form-label">Mes</label>
+          <select id="sel-mes" class="form-control">
+            <option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option>
+            <option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option>
+            <option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option>
+            <option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin:0">
+          <label class="form-label">Año</label>
+          <input type="number" id="sel-anio" class="form-control" style="width:100px" value="">
+        </div>
+        <button class="btn btn-primary" onclick="cargarPagos()">🔍 Buscar</button>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-grid" id="stats-pago"></div>
+
+    <!-- Tabla estado por estudiante -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Estado de Pagos por Estudiante</div>
+        <input type="text" id="buscador-pago" class="form-control" placeholder="Buscar..." style="max-width:220px">
+      </div>
+      <div class="tabla-container">
+        <table>
+          <thead><tr><th>Foto</th><th>Estudiante</th><th>Cinturón</th><th>Estado</th><th>Fecha Pago</th><th>Monto</th><th>Acciones</th></tr></thead>
+          <tbody id="tabla-pagos"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- MODAL REGISTRAR PAGO -->
+<div class="modal-overlay" id="modal-pago">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Registrar Pago</span>
+      <button class="modal-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="pago-estudiante-id">
+      <div class="form-group">
+        <label class="form-label">Estudiante</label>
+        <input type="text" id="pago-estudiante-nombre" class="form-control" disabled>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Mes</label>
+          <select id="pago-mes" class="form-control">
+            <option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option>
+            <option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option>
+            <option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option>
+            <option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Año</label>
+          <input type="number" id="pago-anio" class="form-control">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Monto (S/)</label>
+        <input type="number" id="pago-monto" class="form-control" value="130" step="0.01">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="cerrarModal('modal-pago')">Cancelar</button>
+      <button class="btn btn-success" onclick="registrarPago()">✅ Confirmar Pago</button>
+    </div>
+  </div>
+</div>
+
+<div id="spinner" class="spinner-overlay"><div class="spinner"></div></div>
+
+<script src="/js/app.js"></script>
+<script>
+const user = requireAuth(['DIRECTOR','SECRETARIA']);
+let estudiantes = [], pagosActuales = [];
+
+if (user) {
+  const hoy = new Date();
+  document.getElementById('sel-mes').value = hoy.getMonth() + 1;
+  document.getElementById('sel-anio').value = hoy.getFullYear();
+  document.getElementById('pago-mes').value = hoy.getMonth() + 1;
+  document.getElementById('pago-anio').value = hoy.getFullYear();
+  cargarPagos();
+}
+
+async function cargarPagos() {
+  const mes = document.getElementById('sel-mes').value;
+  const anio = document.getElementById('sel-anio').value;
+  [estudiantes, pagosActuales] = await Promise.all([
+    apiFetch('/estudiantes'),
+    apiFetch(`/pagos/mes/${mes}/anio/${anio}`)
+  ]);
+  renderTabla(mes, anio);
+  renderStats(mes, anio);
+}
+
+function renderStats(mes, anio) {
+  const pagados = pagosActuales.filter(p => p.estado === 'PAGADO').length;
+  const total = estudiantes.length;
+  const pendientes = total - pagados;
+  const recaudado = pagosActuales.filter(p => p.estado === 'PAGADO').reduce((s, p) => s + parseFloat(p.monto), 0);
+  document.getElementById('stats-pago').innerHTML = `
+    <div class="stat-card"><div class="stat-icon azul">👥</div><div><div class="stat-value">${total}</div><div class="stat-label">Total Estudiantes</div></div></div>
+    <div class="stat-card"><div class="stat-icon verde">✅</div><div><div class="stat-value">${pagados}</div><div class="stat-label">Pagados</div></div></div>
+    <div class="stat-card"><div class="stat-icon rojo">⚠️</div><div><div class="stat-value">${pendientes}</div><div class="stat-label">Pendientes</div></div></div>
+    <div class="stat-card"><div class="stat-icon naranja">💰</div><div><div class="stat-value">${formatMoney(recaudado)}</div><div class="stat-label">Recaudado</div></div></div>`;
+}
+
+function renderTabla(mes, anio) {
+  const mapaP = {};
+  pagosActuales.forEach(p => { mapaP[p.estudianteId] = p; });
+  const tbody = document.getElementById('tabla-pagos');
+  tbody.innerHTML = estudiantes.map(e => {
+    const pago = mapaP[e.id];
+    return `<tr>
+      <td><img class="avatar-sm" src="${e.foto || '/img/avatar-default.png'}"></td>
+      <td><strong>${e.nombres} ${e.apellidos}</strong><br><small>${e.dni}</small></td>
+      <td>${e.cinturonNombre ? `<span class="cinturon-badge" style="background:${e.cinturonColor};color:${colorCinturon(e.cinturonColor)};border-color:${e.cinturonColor}">${e.cinturonNombre}</span>` : '-'}</td>
+      <td>${pago ? '<span class="badge badge-verde">✅ Pagado</span>' : '<span class="badge badge-rojo">⚠️ Pendiente</span>'}</td>
+      <td>${pago ? pago.fechaPago : '-'}</td>
+      <td>${pago ? formatMoney(pago.monto) : 'S/ 130.00'}</td>
+      <td>${!pago ? `<button class="btn btn-success btn-sm" onclick="abrirModalPago(${e.id}, '${e.nombres} ${e.apellidos}')">💰 Pagar</button>` : ''}</td>
+    </tr>`;
+  }).join('');
+}
+
+document.getElementById('buscador-pago').addEventListener('input', function() {
+  const q = this.value.toLowerCase();
+  document.querySelectorAll('#tabla-pagos tr').forEach(tr => {
+    tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+});
+
+function abrirModalPago(estudianteId, nombre) {
+  document.getElementById('pago-estudiante-id').value = estudianteId;
+  document.getElementById('pago-estudiante-nombre').value = nombre;
+  document.getElementById('pago-mes').value = document.getElementById('sel-mes').value;
+  document.getElementById('pago-anio').value = document.getElementById('sel-anio').value;
+  abrirModal('modal-pago');
+}
+
+async function registrarPago() {
+  try {
+    await apiFetch('/pagos', { method: 'POST', body: JSON.stringify({
+      estudianteId: parseInt(document.getElementById('pago-estudiante-id').value),
+      mes: parseInt(document.getElementById('pago-mes').value),
+      anio: parseInt(document.getElementById('pago-anio').value),
+      monto: parseFloat(document.getElementById('pago-monto').value)
+    })});
+    toast('Pago registrado exitosamente', 'success');
+    cerrarModal('modal-pago');
+    cargarPagos();
+  } catch(e) { toast(e.message, 'error'); }
+}
+</script>
+</body>
+</html>

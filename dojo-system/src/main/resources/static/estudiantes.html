@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Estudiantes - Dojo System</title>
+<link rel="stylesheet" href="/css/estilos.css">
+</head>
+<body>
+
+<nav class="navbar">
+  <div style="display:flex;align-items:center;gap:.75rem">
+    <button class="hamburger" id="hamburger">☰</button>
+    <a href="/dashboard.html" class="navbar-brand">⛩️ DOJO <span>SYSTEM</span></a>
+  </div>
+  <div class="nav-user">
+    <img id="nav-foto" src="/img/avatar-default.png" alt="foto">
+    <div><div style="font-size:.85rem;font-weight:600" id="nav-nombre"></div><div style="font-size:.72rem;opacity:.7" id="nav-rol"></div></div>
+    <button class="btn-logout" id="btn-logout">Salir</button>
+  </div>
+</nav>
+
+<div class="layout">
+    <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-label">Principal</div>
+    <a href="/dashboard.html" class="sidebar-link active" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">📊</span> Dashboard</a>
+    <a href="/horarios.html" class="sidebar-link" data-roles="ESTUDIANTE"><span class="icon">📅</span> Mis Horarios</a>
+    <a href="/estudiantes.html" class="sidebar-link" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">🥋</span> Estudiantes</a>
+    <a href="/asistencia.html" class="sidebar-link" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">📋</span> Asistencia</a>
+    <a href="/tienda.html" class="sidebar-link"><span class="icon">🛍️</span> Tienda</a>
+
+    <div class="sidebar-label" data-roles="DIRECTOR,SECRETARIA">Gestión</div>
+    <a href="/pagos.html" class="sidebar-link" data-roles="DIRECTOR,SECRETARIA"><span class="icon">💰</span> Pagos</a>
+    <a href="/usuarios.html" class="sidebar-link" data-roles="DIRECTOR"><span class="icon">👥</span> Usuarios</a>
+    <a href="/sedes.html" class="sidebar-link" data-roles="DIRECTOR"><span class="icon">📍</span> Sedes</a>
+
+    <div class="sidebar-label" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA">Reportes</div>
+    <a href="/reportes.html" class="sidebar-link" data-roles="DIRECTOR,INSTRUCTOR,SECRETARIA"><span class="icon">📈</span> Reportes</a>
+
+    <div class="sidebar-label">Mi Cuenta</div>
+    <a href="/perfil.html" class="sidebar-link"><span class="icon">👤</span> Mi Perfil</a>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-title">🥋 Estudiantes</div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="search-bar">
+          <input type="text" id="buscador" class="form-control" placeholder="🔍 Buscar por nombre o DNI...">
+          <select id="filtro-cinturon" class="form-control" style="max-width:160px">
+            <option value="">Todos los cinturones</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" id="btn-nuevo" data-roles="DIRECTOR,SECRETARIA" onclick="abrirModalNuevo()">
+          ➕ Nuevo Estudiante
+        </button>
+      </div>
+
+      <div class="tabla-container">
+        <table>
+          <thead>
+            <tr><th>Foto</th><th>DNI</th><th>Nombre</th><th>Cinturón</th><th>Horario</th><th>Estado Pago</th><th>Acciones</th></tr>
+          </thead>
+          <tbody id="tabla-estudiantes"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- MODAL NUEVO / EDITAR -->
+<div class="modal-overlay" id="modal-estudiante">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-titulo">Nuevo Estudiante</span>
+      <button class="modal-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="est-id">
+      <div style="display:flex;gap:1.5rem;flex-wrap:wrap">
+        <!-- Foto -->
+        <div style="flex-shrink:0">
+          <label class="form-label">Foto</label>
+          <div class="foto-upload-area" id="foto-area" style="width:140px">
+            <img id="foto-preview" src="/img/avatar-default.png" class="foto-preview">
+            <p style="font-size:.78rem;color:var(--texto-medio)">Click para cambiar</p>
+            <input type="file" id="foto-input" accept="image/*">
+          </div>
+        </div>
+        <!-- Datos -->
+        <div style="flex:1;min-width:280px">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">DNI *</label>
+              <input type="text" id="est-dni" class="form-control" maxlength="8" placeholder="12345678" inputmode="numeric">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Teléfono</label>
+              <input type="text" id="est-telefono" class="form-control" maxlength="9" placeholder="987654321" inputmode="numeric">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Nombres *</label>
+              <input type="text" id="est-nombres" class="form-control">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Apellidos *</label>
+              <input type="text" id="est-apellidos" class="form-control">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email *</label>
+            <input type="email" id="est-email" class="form-control">
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Cinturón</label>
+              <select id="est-cinturon" class="form-control">
+                <option value="">Sin cinturón</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Horario</label>
+              <select id="est-horario" class="form-control">
+                <option value="">Sin horario</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group" id="grupo-sede-est" style="display:none">
+            <label class="form-label">Sede *</label>
+            <select id="est-sede" class="form-control">
+              <option value="">Seleccionar sede...</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="cerrarModal('modal-estudiante')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarEstudiante()">💾 Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CINTURON (INSTRUCTOR) -->
+<div class="modal-overlay" id="modal-cinturon">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">🥋 Cambiar Cinturón</span>
+      <button class="modal-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="cint-est-id">
+      <p id="cint-est-nombre" style="font-weight:600;margin-bottom:1rem;color:var(--azul-oscuro)"></p>
+      <div class="form-group">
+        <label class="form-label">Nuevo Cinturón</label>
+        <select id="cint-select" class="form-control">
+          <option value="">Sin cinturón</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="cerrarModal('modal-cinturon')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarCinturon()">💾 Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL VER DETALLE -->
+<div class="modal-overlay" id="modal-detalle">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Detalle Estudiante</span>
+      <button class="modal-close">✕</button>
+    </div>
+    <div class="modal-body" id="detalle-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="cerrarModal('modal-detalle')">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<div id="spinner" class="spinner-overlay"><div class="spinner"></div></div>
+
+<script src="/js/app.js"></script>
+<script>
+let estudiantes = [], cinturones = [], horarios = [], sedes = [];
+const user = requireAuth();
+
+if (user) {
+  initFotoUpload('foto-area', 'foto-input', 'foto-preview');
+  cargarDatos();
+  if (user.rol === 'DIRECTOR') {
+    document.getElementById('grupo-sede-est').style.display = 'block';
+  }
+  // Validaciones numéricas
+  document.getElementById('est-dni').addEventListener('input', function() {
+    this.value = this.value.replace(/\D/g,'').slice(0,8);
+  });
+  document.getElementById('est-telefono').addEventListener('input', function() {
+    this.value = this.value.replace(/\D/g,'').slice(0,9);
+  });
+  // Poblar select cinturón del modal de instructor
+  if (user.rol === 'INSTRUCTOR') {
+    apiFetch('/cinturones').then(cints => {
+      const sel = document.getElementById('cint-select');
+      cints.forEach(c => { sel.innerHTML += `<option value="${c.id}">${c.nombre}</option>`; });
+    });
+  }
+}
+
+async function cargarDatos() {
+  const promises = [apiFetch('/estudiantes'), apiFetch('/cinturones'), apiFetch('/horarios')];
+  if (user.rol === 'DIRECTOR') promises.push(apiFetch('/sedes'));
+  const results = await Promise.all(promises);
+  [estudiantes, cinturones, horarios] = results;
+  if (user.rol === 'DIRECTOR' && results[3]) {
+    sedes = results[3];
+    const selS = document.getElementById('est-sede');
+    sedes.forEach(s => { selS.innerHTML += `<option value="${s.id}">${s.nombre}</option>`; });
+  }
+  poblarSelectores();
+  renderTabla(estudiantes);
+}
+
+function poblarSelectores() {
+  const selC = [document.getElementById('est-cinturon'), document.getElementById('filtro-cinturon')];
+  const selH = document.getElementById('est-horario');
+  cinturones.forEach(c => {
+    selC.forEach(s => { if(s) { const o = document.createElement('option'); o.value=c.id; o.textContent=c.nombre; s.appendChild(o); }});
+  });
+  horarios.forEach(h => {
+    const o = document.createElement('option'); o.value=h.id; o.textContent=h.nombre + ' (' + h.horaInicio + '-' + h.horaFin + ')';
+    selH.appendChild(o);
+  });
+}
+
+function renderTabla(lista) {
+  const tbody = document.getElementById('tabla-estudiantes');
+  if (!lista.length) { tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state"><div class="icon">🥋</div><p>No hay estudiantes</p></div></td></tr>'; return; }
+  tbody.innerHTML = lista.map(e => `
+    <tr>
+      <td><img class="avatar" src="${e.foto || '/img/avatar-default.png'}" alt="foto"></td>
+      <td>${e.dni}</td>
+      <td><strong>${e.nombres} ${e.apellidos}</strong><br><small style="color:var(--texto-medio)">${e.email}</small></td>
+      <td>${e.cinturonNombre ? `<span class="cinturon-badge" style="background:${e.cinturonColor};color:${colorCinturon(e.cinturonColor)};border-color:${e.cinturonColor}">${e.cinturonNombre}</span>` : '<span class="badge badge-gris">Sin cinturón</span>'}</td>
+      <td>${e.horarioNombre || '-'}</td>
+      <td>${e.alDia ? '<span class="badge badge-verde">✅ Al día</span>' : '<span class="badge badge-rojo">⚠️ Pendiente</span>'}</td>
+      <td>
+        <button class="btn btn-outline btn-sm btn-icon" onclick="verDetalle(${e.id})" title="Ver">👁️</button>
+        <button class="btn btn-primary btn-sm btn-icon" onclick="editarEstudiante(${e.id})" data-roles="DIRECTOR,SECRETARIA" title="Editar">✏️</button>
+        <button class="btn btn-outline btn-sm btn-icon" onclick="abrirModalCinturon(${e.id})" data-roles="INSTRUCTOR" title="Cambiar cinturón">🥋</button>
+        <button class="btn btn-danger btn-sm btn-icon" onclick="eliminarEstudiante(${e.id})" data-roles="DIRECTOR" title="Eliminar">🗑️</button>
+      </td>
+    </tr>`).join('');
+  ocultarPorRol(user.rol);
+}
+
+document.getElementById('buscador').addEventListener('input', filtrar);
+document.getElementById('filtro-cinturon').addEventListener('change', filtrar);
+
+function filtrar() {
+  const q = document.getElementById('buscador').value.toLowerCase();
+  const c = document.getElementById('filtro-cinturon').value;
+  renderTabla(estudiantes.filter(e => {
+    const matchQ = !q || (e.nombres+' '+e.apellidos+e.dni).toLowerCase().includes(q);
+    const matchC = !c || String(e.cinturonId) === c;
+    return matchQ && matchC;
+  }));
+}
+
+function abrirModalNuevo() {
+  document.getElementById('modal-titulo').textContent = 'Nuevo Estudiante';
+  document.getElementById('est-id').value = '';
+  ['est-dni','est-nombres','est-apellidos','est-email','est-telefono'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('est-cinturon').value = '';
+  document.getElementById('est-horario').value = '';
+  document.getElementById('est-sede').value = '';
+  document.getElementById('foto-preview').src = '/img/avatar-default.png';
+  document.getElementById('est-dni').disabled = false;
+  abrirModal('modal-estudiante');
+}
+
+function editarEstudiante(id) {
+  const e = estudiantes.find(x => x.id === id);
+  if (!e) return;
+  document.getElementById('modal-titulo').textContent = 'Editar Estudiante';
+  document.getElementById('est-id').value = e.id;
+  document.getElementById('est-dni').value = e.dni;
+  document.getElementById('est-dni').disabled = true;
+  document.getElementById('est-nombres').value = e.nombres;
+  document.getElementById('est-apellidos').value = e.apellidos;
+  document.getElementById('est-email').value = e.email;
+  document.getElementById('est-telefono').value = e.telefono || '';
+  document.getElementById('est-cinturon').value = e.cinturonId || '';
+  document.getElementById('est-horario').value = e.horarioId || '';
+  document.getElementById('foto-preview').src = e.foto || '/img/avatar-default.png';
+  abrirModal('modal-estudiante');
+}
+
+function verDetalle(id) {
+  const e = estudiantes.find(x => x.id === id);
+  if (!e) return;
+  document.getElementById('detalle-body').innerHTML = `
+    <div style="display:flex;gap:1.5rem;flex-wrap:wrap">
+      <img src="${e.foto || '/img/avatar-default.png'}" style="width:100px;height:100px;border-radius:50%;object-fit:cover;border:3px solid var(--azul-claro)">
+      <div>
+        <h3>${e.nombres} ${e.apellidos}</h3>
+        <p style="color:var(--texto-medio);margin:.25rem 0">DNI: ${e.dni}</p>
+        <p style="color:var(--texto-medio)">📧 ${e.email}</p>
+        <p style="color:var(--texto-medio)">📱 ${e.telefono || 'N/A'}</p>
+        <p style="margin-top:.5rem">Cinturón: ${e.cinturonNombre ? `<span class="cinturon-badge" style="background:${e.cinturonColor};color:${colorCinturon(e.cinturonColor)};border-color:${e.cinturonColor}">${e.cinturonNombre}</span>` : 'Sin cinturón'}</p>
+        <p>Horario: ${e.horarioNombre || 'Sin asignar'}</p>
+        <p>Inscripción: ${e.fechaInscripcion || 'N/A'}</p>
+        <p>Estado pago: ${e.alDia ? '<span class="badge badge-verde">✅ Al día</span>' : '<span class="badge badge-rojo">⚠️ Pendiente</span>'}</p>
+      </div>
+    </div>`;
+  abrirModal('modal-detalle');
+}
+
+function abrirModalCinturon(id) {
+  const e = estudiantes.find(x => x.id === id);
+  if (!e) return;
+  document.getElementById('cint-est-id').value = e.id;
+  document.getElementById('cint-est-nombre').textContent = e.nombres + ' ' + e.apellidos;
+  document.getElementById('cint-select').value = e.cinturonId || '';
+  abrirModal('modal-cinturon');
+}
+
+async function eliminarEstudiante(id) {
+  const e = estudiantes.find(x => x.id === id);
+  if (!confirm(`¿Eliminar a ${e.nombres} ${e.apellidos}? Esta acción no se puede deshacer.`)) return;
+  try {
+    await apiFetch(`/estudiantes/${id}/eliminar`, { method: 'DELETE' });
+    toast('Estudiante eliminado', 'success');
+    cargarDatos();
+  } catch(err) { toast(err.message, 'error'); }
+}
+
+async function guardarCinturon() {
+  const id = document.getElementById('cint-est-id').value;
+  const cinturonId = document.getElementById('cint-select').value;
+  if (!cinturonId) { toast('Selecciona un cinturón', 'error'); return; }
+  try {
+    await apiFetch(`/estudiantes/${id}/cinturon`, { method: 'PATCH', body: JSON.stringify({ cinturonId: parseInt(cinturonId) }) });
+    toast('Cinturón actualizado', 'success');
+    cerrarModal('modal-cinturon');
+    cargarDatos();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function guardarEstudiante() {
+  const id = document.getElementById('est-id').value;
+  const dni = document.getElementById('est-dni').value;
+  const tel = document.getElementById('est-telefono').value;
+  if (!dni || !/^\d{8}$/.test(dni)) { toast('El DNI debe tener exactamente 8 dígitos numéricos', 'error'); return; }
+  if (tel && !/^\d{1,9}$/.test(tel)) { toast('El teléfono debe ser numérico de máximo 9 dígitos', 'error'); return; }
+  const datos = {
+    dni,
+    nombres: document.getElementById('est-nombres').value,
+    apellidos: document.getElementById('est-apellidos').value,
+    email: document.getElementById('est-email').value,
+    telefono: tel,
+    cinturonId: document.getElementById('est-cinturon').value || null,
+    horarioId: document.getElementById('est-horario').value || null,
+    sedeId: document.getElementById('est-sede').value || null
+  };
+  const fd = buildFormData(datos, document.getElementById('foto-input'), 'foto');
+  try {
+    if (id) {
+      await apiFetch(`/estudiantes/${id}`, { method: 'PUT', body: fd });
+      toast('Estudiante actualizado', 'success');
+    } else {
+      await apiFetch('/estudiantes', { method: 'POST', body: fd });
+      toast('Estudiante creado. Contraseña inicial: DNI', 'success');
+    }
+    cerrarModal('modal-estudiante');
+    cargarDatos();
+  } catch(e) { toast(e.message, 'error'); }
+}
+</script>
+</body>
+</html>
